@@ -119,5 +119,61 @@ class EndToEnd(unittest.TestCase):
             self.assertNotEqual(run(d).returncode, 0)
 
 
+class MemoryMigration(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.root, self.mem = base / "proj", base / "mem"
+        self.root.mkdir()
+        make_project(self.root)
+        self.mem.mkdir()
+        (self.mem / "MEMORY.md").write_text("- indice\n", encoding="utf-8")
+        (self.mem / "fb.md").write_text("---\nname: fb\ndescription: sin latex\nmetadata:\n  type: feedback\n---\nUsa texto plano.\n", encoding="utf-8")
+        (self.mem / "pr.md").write_text("---\nname: pr\ndescription: plan\nmetadata:\n  type: project\n  modified: 2026-12-01\n---\nEl examen es el viernes.\n", encoding="utf-8")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def go(self, *extra):
+        return run(self.root, "--memory-dir", self.mem, *extra)
+
+    def test_dry_run_lists_but_writes_nothing(self):
+        r = self.go()
+        self.assertIn("siempre cargada", r.stdout)
+        self.assertIn("a demanda", r.stdout)
+        self.assertFalse((self.root / "AGENTS.md").exists())
+
+    def test_feedback_goes_to_agents_and_project_notes_on_demand(self):
+        self.go("--apply")
+        ag = (self.root / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("Usa texto plano.", ag)
+        self.assertNotIn("El examen es el viernes.", ag)  # no se carga siempre
+        self.assertIn("kcc/memoria/INDEX.md", ag)
+        self.assertTrue((self.root / ".kiro" / "kcc" / "memoria" / "pr.md").exists())
+        self.assertIn("pr.md", (self.root / ".kiro" / "kcc" / "memoria" / "INDEX.md").read_text(encoding="utf-8"))
+
+    def test_rerun_does_not_duplicate_block(self):
+        self.go("--apply")
+        self.go("--apply")
+        self.assertEqual((self.root / "AGENTS.md").read_text(encoding="utf-8").count("<!-- KCC:memoria:inicio -->"), 1)
+
+    def test_existing_agents_md_is_preserved_and_undo_removes_only_block(self):
+        (self.root / "AGENTS.md").write_text("# Mio\n- regla propia\n", encoding="utf-8")
+        self.go("--apply")
+        ag = (self.root / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("regla propia", ag)
+        self.assertIn("Usa texto plano.", ag)
+        self.go("--undo", "--apply")
+        after = (self.root / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("regla propia", after)
+        self.assertNotIn("KCC:memoria", after)
+        self.assertFalse((self.root / ".kiro" / "kcc" / "memoria").exists())
+
+    def test_no_memory_flag(self):
+        self.go("--apply", "--no-memory")
+        self.assertNotIn("KCC:memoria", (self.root / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertFalse((self.root / ".kiro" / "kcc" / "memoria").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

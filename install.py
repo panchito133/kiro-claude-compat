@@ -180,13 +180,14 @@ def main():
     ap.add_argument("--apply", action="store_true", help="escribir de verdad (sin esto solo simula)")
     ap.add_argument("--workspace", type=Path, help="carpeta donde copiar AGENTS.md y CLAUDE.md")
     ap.add_argument("--uninstall", action="store_true")
+    ap.add_argument("--no-memory", action="store_true", help="con --migrate: no migrar la memoria de Claude")
     ap.add_argument("--migrate", type=Path, metavar="PROYECTO",
                     help="migra un proyecto de Claude Code a Kiro (ver migrate_claude.py); con --uninstall lo deshace")
     args = ap.parse_args()
 
     if args.migrate:
         import migrate_claude
-        sys.argv = ["migrate_claude.py", str(args.migrate)] + (["--apply"] if args.apply else []) + (["--undo"] if args.uninstall else [])
+        sys.argv = ["migrate_claude.py", str(args.migrate)] + (["--apply"] if args.apply else []) + (["--undo"] if args.uninstall else []) + (["--no-memory"] if args.no_memory else [])
         return migrate_claude.main()
 
     print("MODO:", "APLICAR" if args.apply else "SIMULACION (no se escribe nada)")

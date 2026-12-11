@@ -37,6 +37,7 @@ class Report:
         self.done, self.manual = [], []
         self.created = []      # rutas (relativas al proyecto) creadas por la migracion
         self.mcp_added = []    # servidores anadidos a .kiro/settings/mcp.json
+        self.memory_section = False  # se anadio el bloque KCC:memoria a AGENTS.md
 
     def ok(self, kind, msg):
         self.done.append((kind, msg))
@@ -263,6 +264,91 @@ def migrate_instructions(proj, apply, rep):
         rep.todo(f"{p.relative_to(proj)}: CLAUDE.md de subcarpeta; Kiro no lo carga solo (usa steering con fileMatch)")
 
 
+MEM_BEGIN, MEM_END = "<!-- KCC:memoria:inicio -->", "<!-- KCC:memoria:fin -->"
+
+
+def find_memory_dir(proj, override=None):
+    """Memoria de Claude Code del proyecto: ~/.claude/projects/<ruta con - en vez de simbolos>/memory."""
+    if override:
+        return Path(override)
+    base = Path.home() / ".claude" / "projects"
+    if not base.is_dir():
+        return None
+    want = re.sub(r"[^A-Za-z0-9]", "-", str(proj)).lower()
+    for d in base.iterdir():
+        if d.name.lower() == want and (d / "memory").is_dir():
+            return d / "memory"
+    return None
+
+
+def read_note(path):
+    text = path.read_text(encoding="utf-8")
+    m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n?(.*)$", text, re.S)
+    head, body = (m.group(1), m.group(2).strip()) if m else ("", text.strip())
+
+    def field(k):
+        mm = re.search(r"^\s*%s:\s*(.+)$" % k, head, re.M)
+        return mm.group(1).strip().strip("\"'") if mm else ""
+    return {"file": path.name, "name": field("name") or path.stem, "description": field("description"),
+            "type": field("type").lower(), "modified": field("modified")[:10], "body": body}
+
+
+def render_memory_block(always, on_demand):
+    lines = [MEM_BEGIN, "## Memoria migrada de Claude Code",
+             "<!-- Generado por KCC. Edita fuera de estas marcas; lo de dentro se regenera al migrar de nuevo. -->", ""]
+    for n in always:
+        lines += [f"### {n['name']}", f"_{n['description']}_" if n["description"] else "", "", n["body"], ""]
+    if on_demand:
+        lines += ["### Notas de proyecto y referencias",
+                  "Hay notas de la memoria de Claude en `.kiro/kcc/memoria/` (indice: `.kiro/kcc/memoria/INDEX.md`). "
+                  "Consultalas cuando la tarea lo requiera; pueden estar desactualizadas, verifica antes de fiarte.", ""]
+    lines.append(MEM_END)
+    return "\n".join(lines) + "\n"
+
+
+def migrate_memory(proj, apply, rep, override=None, enabled=True):
+    if not enabled:
+        return
+    mdir = find_memory_dir(proj, override)
+    if not mdir or not mdir.is_dir():
+        return
+    notes = [read_note(p) for p in sorted(mdir.glob("*.md")) if p.name != "MEMORY.md"]
+    always = [n for n in notes if n["type"] in ("feedback", "user")]
+    on_demand = [n for n in notes if n["type"] not in ("feedback", "user")]
+    if not notes:
+        return
+    for n in always:
+        rep.ok("memoria", f"{n['name']} ({n['type']}) -> AGENTS.md (siempre cargada)")
+    for n in on_demand:
+        rep.ok("memoria", f"{n['name']} ({n['type'] or 'sin tipo'}) -> .kiro/kcc/memoria/ (a demanda)")
+    rep.todo("revisa la memoria migrada: las notas pueden contener estado ya caducado; borra lo que sobre de AGENTS.md")
+    if not apply:
+        return
+    agents = proj / "AGENTS.md"
+    block = render_memory_block(always, on_demand)
+    cur = agents.read_text(encoding="utf-8") if agents.exists() else ""
+    if MEM_BEGIN in cur and MEM_END in cur:
+        pre, rest = cur.split(MEM_BEGIN, 1)
+        post = rest.split(MEM_END, 1)[1].lstrip("\n")
+        new = pre + block + ("\n" + post if post else "")
+    else:
+        new = cur.rstrip("\n") + ("\n\n" if cur else "") + block
+    agents.write_text(new, encoding="utf-8")
+    rep.memory_section = True
+    if not cur:
+        rep.created.append("AGENTS.md")
+    if on_demand:
+        out = proj / ".kiro" / "kcc" / "memoria"
+        out.mkdir(parents=True, exist_ok=True)
+        idx = ["# Indice de notas de proyecto (memoria de Claude Code)", "",
+               "Pueden estar desactualizadas: verifica antes de fiarte.", ""]
+        for n in on_demand:
+            (out / n["file"]).write_text(n["body"] + "\n", encoding="utf-8")
+            idx.append(f"- [{n['name']}]({n['file']}) - {n['description']} (modificada {n['modified'] or '?'})")
+        (out / "INDEX.md").write_text("\n".join(idx) + "\n", encoding="utf-8")
+        rep.created.append(".kiro/kcc/memoria")
+
+
 def report_unsupported(proj, rep):
     cmds = proj / ".claude" / "commands"
     if cmds.is_dir():
@@ -272,7 +358,8 @@ def report_unsupported(proj, rep):
                      "o en steering con inclusion manual")
     if (proj / ".claude" / "output-styles").is_dir():
         rep.todo("output-styles: sin equivalente; pasa lo importante a AGENTS.md")
-    rep.todo("memoria de Claude (~/.claude/projects/...): Kiro no la lee; lo importante debe estar en AGENTS.md")
+    if not find_memory_dir(proj):
+        rep.todo("no encontre memoria de Claude para este proyecto; si la tienes en otra ruta, usa --memory-dir")
 
 
 MANIFEST = Path(".kiro") / "kcc" / "migracion.json"
@@ -296,6 +383,14 @@ def undo(proj, apply):
             if dest.exists():
                 shutil.rmtree(dest) if dest.is_dir() else dest.unlink()
             shutil.move(str(p), str(dest))
+    ag = proj / "AGENTS.md"
+    if data.get("memory_section") and ag.exists() and MEM_BEGIN in ag.read_text(encoding="utf-8"):
+        print("[quitar  ] bloque de memoria en AGENTS.md")
+        if apply:
+            t = ag.read_text(encoding="utf-8")
+            pre, rest = t.split(MEM_BEGIN, 1)
+            post = rest.split(MEM_END, 1)[1]
+            ag.write_text(pre.rstrip("\n") + ("\n" + post.lstrip("\n") if post.strip() else "\n"), encoding="utf-8")
     mcp = proj / ".kiro" / "settings" / "mcp.json"
     if data.get("mcp_added") and mcp.exists():
         cur = json.loads(mcp.read_text(encoding="utf-8"))
@@ -316,6 +411,8 @@ def main():
     ap = argparse.ArgumentParser(description="Migra un proyecto de Claude Code a Kiro")
     ap.add_argument("project")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--no-memory", action="store_true", help="no migrar la memoria de Claude")
+    ap.add_argument("--memory-dir", help="carpeta de memoria de Claude (si no es la habitual)")
     ap.add_argument("--undo", action="store_true", help="deshace una migracion anterior (usa --apply para ejecutar)")
     a = ap.parse_args()
     proj = Path(a.project).resolve()
@@ -329,6 +426,7 @@ def main():
     rep = Report()
     for step in (migrate_instructions, migrate_skills, migrate_agents, migrate_mcp, migrate_permissions):
         step(proj, a.apply, rep)
+    migrate_memory(proj, a.apply, rep, a.memory_dir, not a.no_memory)
     report_unsupported(proj, rep)
     if a.apply:
         out = proj / ".kiro" / "kcc" / "migracion.md"
@@ -340,7 +438,8 @@ def main():
         mf = proj / MANIFEST
         old = json.loads(mf.read_text(encoding="utf-8")) if mf.exists() else {"created": [], "mcp_added": []}
         created = old["created"] + [c for c in rep.created + [".kiro/kcc/migracion.md", MANIFEST.as_posix()] if c not in old["created"]]
-        mf.write_text(json.dumps({"created": created, "mcp_added": old["mcp_added"] + rep.mcp_added}, indent=2) + "\n", encoding="utf-8")
+        mf.write_text(json.dumps({"created": created, "mcp_added": old["mcp_added"] + rep.mcp_added,
+                                         "memory_section": bool(old.get("memory_section") or rep.memory_section)}, indent=2) + "\n", encoding="utf-8")
         print("\nInforme guardado en", out)
     else:
         print("\nNada escrito. Repite con --apply para aplicar.")

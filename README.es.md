@@ -54,6 +54,11 @@ Solo copia lo nuevo (nunca sobrescribe): `.claude/skills` a `.kiro/skills`, `.cl
 permisos de shell de `.claude/settings*.json` salen como *propuesta* (`.kiro/kcc/permissions.from-claude.yaml`)
 para fusionar a mano. Hooks, comandos slash, estilos de salida y la memoria de Claude no tienen equivalente
 automático: quedan en `.kiro/kcc/migracion.md` con qué hacer.
+**Memoria de Claude:** si el proyecto tiene notas en `~/.claude/projects/...`, las de tipo `feedback` y `user` se
+copian a un bloque marcado de `AGENTS.md` (siempre cargado); las de `project` y `reference` van a
+`.kiro/kcc/memoria/` con un `INDEX.md` que Kiro consulta a demanda. `--no-memory` la omite y `--memory-dir <carpeta>`
+indica otra ruta. Revísala: las notas pueden traer estado caducado.
+
 También disponible como `python install.py --migrate "<proyecto>" [--apply]`. Para deshacer: `--undo --apply` (o
 `--uninstall` junto a `--migrate`); solo lo que creó la migración va a `.kiro/kcc/undo-trash/`. Tests:
 `python -m unittest discover -s tests`.

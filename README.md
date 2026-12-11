@@ -58,6 +58,11 @@ when there is none. Shell permissions from `.claude/settings*.json` become a *pr
 (`.kiro/kcc/permissions.from-claude.yaml`) to merge by hand. Hooks, slash commands, output styles and Claude's
 memory have no automatic equivalent; they are listed in `.kiro/kcc/migracion.md` with what to do.
 
+**Claude's memory:** if the project has memory notes in `~/.claude/projects/...`, `feedback` and `user` notes are
+copied into a marked block of `AGENTS.md` (always loaded); `project` and `reference` notes go to
+`.kiro/kcc/memoria/` with an `INDEX.md` that Kiro reads on demand. Use `--no-memory` to skip it or
+`--memory-dir <folder>` for a non-standard location. Review it: notes may hold stale state.
+
 Also available as `python install.py --migrate "<project>" [--apply]`. To undo: add `--undo --apply` (or
 `--uninstall` with `--migrate`); only what the migration created is moved to `.kiro/kcc/undo-trash/`. Tests:
 `python -m unittest discover -s tests`.
