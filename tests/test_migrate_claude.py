@@ -175,5 +175,61 @@ class MemoryMigration(unittest.TestCase):
         self.assertFalse((self.root / ".kiro" / "kcc" / "memoria").exists())
 
 
+class MemoryDiscovery(unittest.TestCase):
+    """Proyecto SIN archivos de Claude: la memoria se busca en ~/.claude/projects (HOME falso)."""
+
+    def setUp(self):
+        import os
+        import re
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name).resolve()
+        self.home = base / "home"
+        self.proj = base / "MiProyecto"
+        self.proj.mkdir()
+        self.env = dict(os.environ, USERPROFILE=str(self.home), HOME=str(self.home))
+        self.enc = lambda p: re.sub(r"[^A-Za-z0-9]", "-", str(p))
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def add_memory(self, dirname, body="Usa texto plano."):
+        mem = self.home / ".claude" / "projects" / dirname / "memory"
+        mem.mkdir(parents=True)
+        (mem / "n.md").write_text(f"---\nname: n\ndescription: d\nmetadata:\n  type: feedback\n---\n{body}\n", encoding="utf-8")
+        return mem
+
+    def go(self, *a):
+        return subprocess.run([sys.executable, str(KIT / "migrate_claude.py"), str(self.proj), *a],
+                              capture_output=True, text=True, encoding="utf-8", env=self.env)
+
+    def test_exact_memory_without_claude_files_is_migrated(self):
+        self.add_memory(self.enc(self.proj))
+        r = self.go("--apply")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ag = (self.proj / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("Usa texto plano.", ag)
+        self.assertTrue(ag.startswith("# Project rules"))
+
+    def test_similar_path_is_offered_not_applied(self):
+        # el proyecto se movio: la memoria quedo bajo otra ruta que acaba igual
+        self.add_memory(self.enc(Path(self.proj.anchor) / "Otro" / "MiProyecto"))
+        r = self.go("--apply")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("[memoria?]", r.stdout)
+        self.assertIn("1 tramos", r.stdout)
+        self.assertFalse((self.proj / "AGENTS.md").exists())  # no adivina: hay que elegir
+
+    def test_memory_dir_option_applies_chosen_candidate(self):
+        mem = self.add_memory(self.enc(Path(self.proj.anchor) / "Otro" / "MiProyecto"))
+        r = self.go("--apply", "--memory-dir", mem)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Usa texto plano.", (self.proj / "AGENTS.md").read_text(encoding="utf-8"))
+
+    def test_nothing_found_fails_clearly(self):
+        r = self.go()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("--memory-dir", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

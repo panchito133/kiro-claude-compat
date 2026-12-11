@@ -28,11 +28,14 @@ they are listed in the report `.kiro/kcc/migracion.md`.
 
 ## Steps
 
-1. Identify the project folder (the current workspace unless the user names another). If it has no `.claude`
-   folder, no `CLAUDE.md` and no `.mcp.json`, say so and stop.
+1. Identify the project folder (the current workspace unless the user names another). The project may have no
+   Claude files at all and only memory notes stored elsewhere: the tool still searches for them.
 2. Run the simulation (no `--apply`) and show the user the result in a short table: what would be copied, what
    goes to `AGENTS.md`, what stays manual.
-3. If the output has `[memoria]` lines, tell the user which notes would always be loaded (`feedback`, `user`)
+3. If the output has a `[memoria?]` list, there is no memory for this exact path but there are similar ones
+   (the project may have been moved or copied). Show the list and ASK which one, if any, is this project's;
+   never guess. Re-run with `--memory-dir "<that folder>/memory"`.
+   If the output has `[memoria]` lines, tell the user which notes would always be loaded (`feedback`, `user`)
    and which are on demand, and that notes may hold stale state worth reviewing.
 4. **Stop and wait for an explicit yes.** Do not apply on your own.
 5. After the yes, run the same command with `--apply`. Then verify: `AGENTS.md` exists, each migrated skill has

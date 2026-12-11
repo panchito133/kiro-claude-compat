@@ -257,7 +257,8 @@ def migrate_instructions(proj, apply, rep):
             if ".claude/" in text.replace("\\", "/"):
                 rep.todo("CLAUDE.md menciona rutas '.claude/...': cambialas a '.kiro/...' en AGENTS.md si Kiro debe usarlas")
     elif not agents.exists():
-        rep.todo("no hay CLAUDE.md ni AGENTS.md: usa templates/AGENTS.md")
+        rep.todo("no hay CLAUDE.md ni AGENTS.md: se creara AGENTS.md solo con la memoria (si hay); anade tus reglas "
+                 "(ver templates/AGENTS.md)")
     nested = [p for p in proj.rglob("CLAUDE.md")
               if p != claude and not {"node_modules", ".git", ".claude", ".kiro"} & set(p.parts)]
     for p in nested[:10]:
@@ -279,6 +280,36 @@ def find_memory_dir(proj, override=None):
         if d.name.lower() == want and (d / "memory").is_dir():
             return d / "memory"
     return None
+
+
+def memory_candidates(proj, limit=5):
+    """Carpetas de memoria de Claude que PODRIAN ser de este proyecto (se movio/copio, otra ruta...).
+    Puntua por cuantos tramos finales de la ruta coinciden (UNAB-Claude coincide con ...-ESC-UNAB-Claude)."""
+    base = Path.home() / ".claude" / "projects"
+    if not base.is_dir():
+        return []
+    want = re.sub(r"[^A-Za-z0-9]", "-", str(proj)).lower()
+    exact = find_memory_dir(proj)
+    mine = [t for t in want.split("-") if t][::-1]
+    out = []
+    for d in base.iterdir():
+        mem = d / "memory"
+        if not mem.is_dir() or (exact and mem == exact):
+            continue
+        notes = [p for p in mem.glob("*.md") if p.name != "MEMORY.md"]
+        if not notes:
+            continue
+        theirs = [t for t in d.name.lower().split("-") if t][::-1]
+        score = 0
+        for a, b in zip(mine, theirs):
+            if a != b:
+                break
+            score += 1
+        if score:
+            out.append({"mem": mem, "score": score, "notes": len(notes),
+                        "mtime": max(p.stat().st_mtime for p in notes), "name": d.name})
+    out.sort(key=lambda c: (-c["score"], -c["mtime"]))
+    return out[:limit]
 
 
 def read_note(path):
@@ -311,6 +342,15 @@ def migrate_memory(proj, apply, rep, override=None, enabled=True):
         return
     mdir = find_memory_dir(proj, override)
     if not mdir or not mdir.is_dir():
+        import datetime
+        cands = memory_candidates(proj)
+        if cands:
+            print("[memoria?] no hay memoria de Claude para esta ruta exacta, pero hay carpetas parecidas:")
+            for i, c in enumerate(cands, 1):
+                when = datetime.datetime.fromtimestamp(c["mtime"]).strftime("%Y-%m-%d")
+                print(f"           {i}. {c['name']}  ({c['notes']} notas, ultima {when}, {c['score']} tramos de ruta en comun)")
+            rep.todo("memoria posible en otra ruta: si alguna es de este proyecto, repite con --memory-dir \"<carpeta memory>\" "
+                     "(rutas en ~/.claude/projects/<nombre>/memory). Pregunta al usuario cual es; no adivines")
         return
     notes = [read_note(p) for p in sorted(mdir.glob("*.md")) if p.name != "MEMORY.md"]
     always = [n for n in notes if n["type"] in ("feedback", "user")]
@@ -326,7 +366,9 @@ def migrate_memory(proj, apply, rep, override=None, enabled=True):
         return
     agents = proj / "AGENTS.md"
     block = render_memory_block(always, on_demand)
-    cur = agents.read_text(encoding="utf-8") if agents.exists() else ""
+    cur = agents.read_text(encoding="utf-8") if agents.exists() else "# Project rules\n\n"
+    if not agents.exists():
+        rep.created.append("AGENTS.md")
     if MEM_BEGIN in cur and MEM_END in cur:
         pre, rest = cur.split(MEM_BEGIN, 1)
         post = rest.split(MEM_END, 1)[1].lstrip("\n")
@@ -335,8 +377,6 @@ def migrate_memory(proj, apply, rep, override=None, enabled=True):
         new = cur.rstrip("\n") + ("\n\n" if cur else "") + block
     agents.write_text(new, encoding="utf-8")
     rep.memory_section = True
-    if not cur:
-        rep.created.append("AGENTS.md")
     if on_demand:
         out = proj / ".kiro" / "kcc" / "memoria"
         out.mkdir(parents=True, exist_ok=True)
@@ -358,7 +398,7 @@ def report_unsupported(proj, rep):
                      "o en steering con inclusion manual")
     if (proj / ".claude" / "output-styles").is_dir():
         rep.todo("output-styles: sin equivalente; pasa lo importante a AGENTS.md")
-    if not find_memory_dir(proj):
+    if not find_memory_dir(proj) and not memory_candidates(proj):
         rep.todo("no encontre memoria de Claude para este proyecto; si la tienes en otra ruta, usa --memory-dir")
 
 
@@ -420,8 +460,10 @@ def main():
         sys.exit(f"No existe la carpeta: {proj}")
     if a.undo:
         return undo(proj, a.apply)
-    if not (proj / ".claude").exists() and not (proj / "CLAUDE.md").exists() and not (proj / ".mcp.json").exists():
-        sys.exit("No parece un proyecto de Claude Code (sin .claude, CLAUDE.md ni .mcp.json).")
+    has_files = any((proj / n).exists() for n in (".claude", "CLAUDE.md", ".mcp.json"))
+    if not has_files and not (a.memory_dir or find_memory_dir(proj) or memory_candidates(proj)):
+        sys.exit("No parece un proyecto de Claude Code: sin .claude, CLAUDE.md ni .mcp.json, y no encuentro memoria de Claude "
+                 "para esta ruta. Si la memoria esta en otro sitio, usa --memory-dir.")
     print("MODO:", "APLICAR" if a.apply else "SIMULACION (no se escribe nada)", "| proyecto:", proj)
     rep = Report()
     for step in (migrate_instructions, migrate_skills, migrate_agents, migrate_mcp, migrate_permissions):
