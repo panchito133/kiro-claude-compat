@@ -1,0 +1,16 @@
+# Reglas recomendadas. NO se aplican solas: fusionar a mano en
+# ~/.kiro/settings/permissions.yaml tras revisar.
+# Esquema inferido de la documentación (kiro.dev/docs/permissions); verificar en F0.
+# Orden de evaluación: deny > ask > allow.
+rules:
+  - capability: shell
+    match: ["rm -rf *", "rm -r /*", "Remove-Item * -Recurse -Force*", "git push --force*",
+            "git push -f*", "git reset --hard*", "git clean -f*", "format *", "del /s *"]
+    effect: deny
+  - capability: shell
+    match: ["git push*", "pip install*", "npm install -g*", "npx *"]
+    effect: ask
+  - capability: shell
+    match: ["python *kskill.py search*", "python *kskill.py list*", "python *kskill.py inspect*",
+            "git status*", "git diff*", "git log*"]
+    effect: allow
