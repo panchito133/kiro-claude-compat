@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Instalador del kit KCC (Kiro-Claude Compat). Solo libreria estandar.
+"""Instalador del kit KCC (Kiro Claude Compatibility). Solo libreria estandar.
 
 Por defecto SIMULA (no escribe nada). Usa --apply para copiar de verdad.
 

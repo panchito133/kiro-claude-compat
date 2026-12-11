@@ -1,4 +1,4 @@
-# KCC: Kiro-Claude Compat
+# KCC: Kiro Claude Compatibility
 
 [Español](README.es.md)
 
