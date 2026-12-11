@@ -44,49 +44,67 @@ def plan_copies(workspace):
 SKILL_SRC = KIT / "skills" / "skill-manager"
 SKILL_DST = KIRO / "skills" / "skill-manager"
 
+# Skills que instala el kit: nombre -> archivos extra (origen en el kit, ruta dentro del skill).
+# claude-to-kiro lleva su propia copia de migrate_claude.py para seguir funcionando si se borra el clon.
+SKILLS = {
+    "skill-manager": [],
+    "claude-to-kiro": [(KIT / "migrate_claude.py", "scripts/migrate_claude.py")],
+}
 
-def skill_files():
-    """(ruta relativa, bytes) de skill-manager; en SKILL.md {{SKILL_DIR}} pasa a la ruta real instalada."""
+
+def skill_files(name="skill-manager"):
+    """(ruta relativa, bytes) de un skill del kit; en SKILL.md {{SKILL_DIR}} pasa a la ruta real instalada."""
+    src, dst = KIT / "skills" / name, KIRO / "skills" / name
     out = []
-    for p in sorted(SKILL_SRC.rglob("*")):
-        rel = p.relative_to(SKILL_SRC)
+    for p in sorted(src.rglob("*")):
+        rel = p.relative_to(src)
         if not p.is_file() or "__pycache__" in rel.parts or p.suffix == ".pyc":
             continue
         data = p.read_bytes().replace(b"\r\n", b"\n")  # git en Windows puede poner CRLF
         if rel.as_posix() == "SKILL.md":
-            data = data.replace(b"{{SKILL_DIR}}", SKILL_DST.as_posix().encode("utf-8"))
+            data = data.replace(b"{{SKILL_DIR}}", dst.as_posix().encode("utf-8"))
         out.append((rel, data))
+    for extra_src, extra_rel in SKILLS[name]:
+        out.append((Path(extra_rel), extra_src.read_bytes().replace(b"\r\n", b"\n")))
     return out
 
 
 def install_skill(apply):
-    files = skill_files()
+    for name in SKILLS:
+        install_one_skill(name, apply)
+
+
+def install_one_skill(name, apply):
+    dst_dir = KIRO / "skills" / name
+    files = skill_files(name)
     states = []
     for rel, data in files:
-        dst = SKILL_DST / rel
+        dst = dst_dir / rel
         states.append("nuevo" if not dst.exists() else ("igual" if dst.read_bytes().replace(b"\r\n", b"\n") == data else "difiere"))
     for (rel, _), st in zip(files, states):
-        print(f"[{st:7}] skills/skill-manager/{rel.as_posix()} -> {SKILL_DST / rel}")
+        print(f"[{st:7}] skills/{name}/{rel.as_posix()} -> {dst_dir / rel}")
     if not apply or all(s == "igual" for s in states):
         return
-    if SKILL_DST.exists() and "difiere" in states:
+    if dst_dir.exists() and "difiere" in states:
         BACKUP.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(SKILL_DST, BACKUP / ("skill-manager-" + datetime.datetime.now().strftime("%H%M%S")))
+        shutil.copytree(dst_dir, BACKUP / (name + "-" + datetime.datetime.now().strftime("%H%M%S")))
         print("          copia de seguridad de la version anterior en", BACKUP)
     for (rel, data), st in zip(files, states):
         if st != "igual":
-            dst = SKILL_DST / rel
+            dst = dst_dir / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(data)
 
 
 def uninstall_skill(apply):
-    if not SKILL_DST.exists():
-        return
-    print(f"[quitar ] {SKILL_DST}")
-    if apply:
-        BACKUP.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(SKILL_DST), str(BACKUP / ("skill-manager-" + datetime.datetime.now().strftime("%H%M%S"))))
+    for name in SKILLS:
+        dst_dir = KIRO / "skills" / name
+        if not dst_dir.exists():
+            continue
+        print(f"[quitar ] {dst_dir}")
+        if apply:
+            BACKUP.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(dst_dir), str(BACKUP / (name + "-" + datetime.datetime.now().strftime("%H%M%S"))))
 
 
 HOOK_SRC = KIT / "hooks" / "kcc-session-brief.json"

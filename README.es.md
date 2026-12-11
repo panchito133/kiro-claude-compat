@@ -8,6 +8,24 @@ que funcionan, instalación de skills con auditoría de seguridad y un resumen a
 Probado con **Kiro 1.6.42** en Windows 11 y Python 3.10+ (solo biblioteca estándar). Resultado de la
 evaluación: 50/50 frente a 50/50 de Claude Code en 10 tareas ([eval/RESULTADOS.md](eval/RESULTADOS.md)).
 
+## Inicio rápido
+
+Requisitos: [Kiro](https://kiro.dev), Python 3.10+ y git. Nada más que instalar.
+
+```
+git clone https://github.com/panchito133/kiro-claude-compat
+cd kiro-claude-compat
+python install.py                     # 1. simulación: muestra qué instalaría
+python install.py --apply             # 2. instala reglas, agentes y 2 skills en ~/.kiro (una vez por PC)
+```
+
+Después, **migra un proyecto de Claude Code** de cualquiera de estas formas:
+- **Desde el chat de Kiro (lo más fácil):** abre un chat NUEVO en tu proyecto y di *"migra este proyecto desde Claude Code"*.
+  El skill `claude-to-kiro` simula primero, te enseña el resultado y espera tu sí.
+- **Desde una terminal:** `python install.py --migrate "<tu proyecto>"` (simulación) y luego añade `--apply`.
+
+Por último, abre un chat nuevo de Kiro en la carpeta del proyecto. Todo se puede deshacer con `--uninstall` (más abajo).
+
 ## Qué instala
 
 | Pieza | Dónde queda | Para qué |
@@ -15,6 +33,7 @@ evaluación: 50/50 frente a 50/50 de Claude Code en 10 tareas ([eval/RESULTADOS.
 | 6 reglas (`steering/kcc-*.md`) | `~/.kiro/steering/` | Verificar antes de decir "hecho", confirmar lo destructivo, traducir herramientas de Claude a Kiro, lista de tareas |
 | 2 agentes (`explore`, `reviewer`) | `~/.kiro/agents/` | Solo lectura: explorar y revisar |
 | Skill `skill-manager` | `~/.kiro/skills/skill-manager/` | Buscar, auditar, instalar y quitar skills de GitHub |
+| Skill `claude-to-kiro` | `~/.kiro/skills/claude-to-kiro/` | Migra un proyecto de Claude Code a Kiro desde el chat |
 | `AGENTS.md` y `CLAUDE.md` | tu proyecto | Reglas compartidas por Kiro y Claude Code (**edítalas a tu gusto**) |
 | Hook de inicio (opcional) | `<proyecto>/.kiro/hooks/` | Al abrir un chat da la fecha, tareas pendientes y estado de git |
 
@@ -24,7 +43,7 @@ Todo se simula primero; no se escribe nada hasta añadir `--apply`.
 
 ```
 python install.py                                         # simulación: muestra qué haría
-python install.py --apply                                 # reglas, agentes y skill-manager
+python install.py --apply                                 # reglas, agentes y los dos skills
 python install.py --apply --workspace "e:\Mi Proyecto"    # además AGENTS.md, CLAUDE.md y el hook
 ```
 

@@ -8,6 +8,24 @@ actually work, skill installation with a security audit, and a short briefing wh
 Tested with **Kiro 1.6.42** on Windows 11 and Python 3.10+ (standard library only). Evaluation result:
 50/50 versus 50/50 for Claude Code across 10 tasks ([eval/RESULTADOS.md](eval/RESULTADOS.md), in Spanish).
 
+## Quick start
+
+Requirements: [Kiro](https://kiro.dev), Python 3.10+ and git. Nothing else to install.
+
+```
+git clone https://github.com/panchito133/kiro-claude-compat
+cd kiro-claude-compat
+python install.py                     # 1. dry run: shows what it would install
+python install.py --apply             # 2. installs rules, agents and 2 skills into ~/.kiro (once per PC)
+```
+
+Then **migrate a Claude Code project**, either way:
+- **From Kiro's chat (easiest):** open a NEW chat in your project and say *"migrate this project from Claude Code"*.
+  The `claude-to-kiro` skill simulates first, shows you the result and waits for your yes.
+- **From a terminal:** `python install.py --migrate "<your project>"` (dry run), then add `--apply`.
+
+Finally, open a new Kiro chat in the project folder. Undo anything with `--uninstall` (see below).
+
 ## What it installs
 
 | Piece | Where it goes | Purpose |
@@ -15,6 +33,7 @@ Tested with **Kiro 1.6.42** on Windows 11 and Python 3.10+ (standard library onl
 | 6 rules (`steering/kcc-*.md`) | `~/.kiro/steering/` | Verify before saying "done", confirm destructive actions, map Claude tools to Kiro's, task lists |
 | 2 agents (`explore`, `reviewer`) | `~/.kiro/agents/` | Read-only: explore and review |
 | `skill-manager` skill | `~/.kiro/skills/skill-manager/` | Search, audit, install and remove skills from GitHub |
+| `claude-to-kiro` skill | `~/.kiro/skills/claude-to-kiro/` | Migrates a Claude Code project to Kiro from the chat |
 | `AGENTS.md` and `CLAUDE.md` | your project | Rules shared by Kiro and Claude Code (**edit them to taste**) |
 | Startup hook (optional) | `<project>/.kiro/hooks/` | On chat open: date, pending tasks and git status |
 
@@ -26,7 +45,7 @@ Everything is a dry run first; nothing is written until you add `--apply`.
 
 ```
 python install.py                                         # dry run: shows what it would do
-python install.py --apply                                 # rules, agents and skill-manager
+python install.py --apply                                 # rules, agents and both skills
 python install.py --apply --workspace "C:\My Project"     # plus AGENTS.md, CLAUDE.md and the hook
 ```
 
