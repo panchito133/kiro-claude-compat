@@ -2,16 +2,16 @@
 inclusion: manual
 ---
 
-# /kcc-review: revisión de cambios (similar a /code-review)
+# /kcc-review: review of changes (similar to /code-review)
 
-Revisa los cambios recientes (o el archivo/carpeta que indique el usuario) buscando
-errores de corrección. No reescribas código: solo informa.
+Review the recent changes (or the file/folder the user names) looking for correctness
+errors. Do not rewrite code: only report.
 
-1. Identifica qué cambió (git diff si hay repo; si no, los archivos que el usuario nombre).
-2. Lee cada archivo entero antes de opinar.
-3. Busca: errores lógicos, casos límite sin cubrir, rutas/espacios en Windows, secretos,
-   resultados inventados, comandos destructivos, cambios que rompen otros archivos.
-4. Para cada hallazgo, comprueba que es real (ejecuta o razona con el código) antes de
-   incluirlo. Descarta lo dudoso.
-5. Informe: lista ordenada de más a menos grave, cada una con `ruta:línea`, el fallo y un
-   caso concreto que lo dispara. Si no hay hallazgos reales, dilo claramente.
+1. Identify what changed (git diff if there is a repo; otherwise the files the user names).
+2. Read each file in full before giving an opinion.
+3. Look for: logic errors, uncovered edge cases, Windows paths/spaces, secrets, invented
+   results, destructive commands, changes that break other files.
+4. For each finding, check that it is real (run it or reason through the code) before
+   including it. Drop anything doubtful.
+5. Report: a list ordered from most to least severe, each with `path:line`, the defect and
+   a concrete case that triggers it. If there are no real findings, say so clearly.

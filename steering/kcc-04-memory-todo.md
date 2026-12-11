@@ -2,18 +2,19 @@
 inclusion: always
 ---
 
-# Memoria y lista de tareas
+# Memory and task list
 
 ## Todo list (`.kiro/kcc/todo.md`)
-- Formato: `- [ ]` pendiente, `- [~]` en curso (solo uno a la vez), `- [x]` hecho.
-- Créala al empezar una tarea de 3+ pasos; actualízala al terminar cada paso, no al final.
-- Al acabar la tarea, deja solo lo pendiente real. Si el archivo no existe, créalo.
-- Para trabajo grande y duradero, propón un Spec de Kiro en lugar de una lista.
+- Format: `- [ ]` pending, `- [~]` in progress (only one at a time), `- [x]` done.
+- Create it when starting a task of 3+ steps; update it after each step, not at the end.
+- When the task ends, leave only what is really pending. If the file does not exist,
+  create it.
+- For large, long-running work, propose a Kiro Spec instead of a list.
 
-## Memoria
-- Guarda: preferencias del usuario, decisiones tomadas, correcciones que te hizo y
-  rutas clave del proyecto. Una idea por memoria.
-- No guardes: secretos, datos efímeros de la sesión, ni lo que ya está en el código o
-  en `AGENTS.md`.
-- Antes de recomendar algo que una memoria nombra (archivo, función, flag), verifica que
-  sigue existiendo.
+## Memory
+- Save: user preferences, decisions made, corrections they gave you and key project
+  paths. One idea per memory.
+- Do not save: secrets, ephemeral session data, or what is already in the code or in
+  `AGENTS.md`.
+- Before recommending something a memory names (file, function, flag), verify it still
+  exists.

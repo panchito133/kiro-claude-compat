@@ -37,7 +37,7 @@ Finally, open a new Kiro chat in the project folder. Undo anything with `--unins
 | `AGENTS.md` and `CLAUDE.md` | your project | Rules shared by Kiro and Claude Code (**edit them to taste**) |
 | Startup hook (optional) | `<project>/.kiro/hooks/` | On chat open: date, pending tasks and git status |
 
-Note: the steering rules and skill-manager are written in Spanish; the templates are in English.
+Note: the steering rules and templates are in English. The two agents, the skill-manager and the installer messages are still in Spanish.
 
 ## Install
 
@@ -79,7 +79,8 @@ memory have no automatic equivalent; they are listed in `.kiro/kcc/migracion.md`
 
 **Claude's memory:** if the project has memory notes in `~/.claude/projects/...`, `feedback` and `user` notes are
 copied into a marked block of `AGENTS.md` (always loaded); `project` and `reference` notes go to
-`.kiro/kcc/memoria/` with an `INDEX.md` that Kiro reads on demand. Use `--no-memory` to skip it or
+`.kiro/kcc/memoria/` with an `INDEX.md` that Kiro reads on demand. Works even if the project has no Claude files at all: memory is looked up by project path, and if the exact path has none,
+similar folders are listed (moved or copied projects) so you can pick one with `--memory-dir`. Use `--no-memory` to skip it or
 `--memory-dir <folder>` for a non-standard location. Review it: notes may hold stale state.
 
 Also available as `python install.py --migrate "<project>" [--apply]`. To undo: add `--undo --apply` (or

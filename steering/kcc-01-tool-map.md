@@ -2,29 +2,29 @@
 inclusion: always
 ---
 
-# Traducción de herramientas de Claude Code a Kiro
+# Mapping Claude Code tools to Kiro
 
-Los skills escritos para Claude Code nombran herramientas de Claude. Tradúcelas así:
+Skills written for Claude Code name Claude's tools. Translate them like this:
 
-| Si el skill dice…                         | En Kiro usa…                                           |
+| If the skill says…                        | In Kiro use…                                           |
 |-------------------------------------------|--------------------------------------------------------|
 | Read                                      | read_file                                              |
 | Write / Edit / MultiEdit                  | fs_write / str_replace                                 |
-| Glob / Grep                               | file_search / grep_search (si no estan disponibles: `Get-ChildItem` / `Select-String` con execute_pwsh) |
-| Bash, PowerShell                          | execute_pwsh en Windows (execute_bash en Linux/Mac)    |
+| Glob / Grep                               | file_search / grep_search (if unavailable: `Get-ChildItem` / `Select-String` with execute_pwsh) |
+| Bash, PowerShell                          | execute_pwsh on Windows (execute_bash on Linux/Mac)    |
 | WebSearch / WebFetch                      | web_search / web_fetch                                 |
-| Agent, Task, "sub-agent", subagent_type   | invoke_sub_agent con name `explore` (buscar/leer) o `reviewer` (revisar). Solo existen los agentes de `~/.kiro/agents`; si el trabajo escribe o ejecuta, hazlo tú |
-| TodoWrite / TaskCreate                    | editar `.kiro/kcc/todo.md`                             |
-| AskUserQuestion                           | pregunta en el chat con opciones numeradas y PARA      |
-| Skill tool, "/nombre-skill"               | activar el skill de Kiro con ese nombre                |
-| ExitPlanMode / plan mode                  | presenta el plan y espera aprobación                   |
-| `${CLAUDE_SKILL_DIR}`                     | la carpeta donde está el SKILL.md que estás siguiendo  |
-| `${CLAUDE_PROJECT_DIR}`                   | la raíz del workspace                                  |
-| `$ARGUMENTS`                              | el texto que el usuario escribió tras `/nombre`, o su petición |
-| `python3`                                 | el comando Python que funcione aquí (`python`)         |
+| Agent, Task, "sub-agent", subagent_type   | invoke_sub_agent with name `explore` (search/read) or `reviewer` (review). Only the agents in `~/.kiro/agents` exist; if the work writes or executes, do it yourself |
+| TodoWrite / TaskCreate                    | edit `.kiro/kcc/todo.md`                             |
+| AskUserQuestion                           | ask in the chat with numbered options and STOP      |
+| Skill tool, "/nombre-skill"               | activate the Kiro skill with that name                |
+| ExitPlanMode / plan mode                  | present the plan and wait for approval                   |
+| `${CLAUDE_SKILL_DIR}`                     | the folder containing the SKILL.md you are following  |
+| `${CLAUDE_PROJECT_DIR}`                   | the workspace root                                  |
+| `$ARGUMENTS`                              | the text the user typed after `/name`, or their request |
+| `python3`                                 | whichever Python command works here (`python`)         |
 
-Nombres como `general-purpose`, `general-task-execution` o `spec-task-execution` NO existen en Kiro
-(error "not found in registry"): no los uses.
+Names like `general-purpose`, `general-task-execution` or `spec-task-execution` do NOT exist in Kiro
+(error "not found in registry"): do not use them.
 
-Si un skill pide más de 10 subagentes, avisa del coste en créditos y ofrece hacerlo
-secuencialmente tú mismo.
+If a skill asks for more than 10 subagents, warn about the credit cost and offer to do it
+sequentially yourself.
