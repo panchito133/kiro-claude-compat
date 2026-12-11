@@ -1,20 +1,20 @@
 #!/usr/bin/env python
-"""Migra un proyecto de Claude Code a Kiro (solo biblioteca estandar).
+"""Migrates a Claude Code project to Kiro (standard library only).
 
-Por defecto SIMULA. Con --apply copia lo que es seguro y deja el resto como informe.
+By default it SIMULATES. With --apply it copies what is safe and leaves the rest in a report.
 
-  python migrate_claude.py "C:\\Mi Proyecto"            # simulacion + informe en pantalla
-  python migrate_claude.py "C:\\Mi Proyecto" --apply    # aplica
+  python migrate_claude.py "C:\\My Project"            # dry run + report on screen
+  python migrate_claude.py "C:\\My Project" --apply    # apply
 
-Que hace (solo archivos NUEVOS; nunca sobrescribe nada):
-  .claude/skills/*          -> .kiro/skills/*            (mismo formato SKILL.md)
-  .claude/agents/*.md       -> .kiro/agents/*.md         (traduce el campo tools)
-  .mcp.json                 -> .kiro/settings/mcp.json   (fusiona servidores nuevos)
-  CLAUDE.md con contenido   -> AGENTS.md                 (solo si no existe AGENTS.md)
-  --undo [--apply]          deshace lo creado (manifiesto .kiro/kcc/migracion.json; mueve a undo-trash)
-  permissions de settings   -> .kiro/kcc/permissions.from-claude.yaml  (PROPUESTA, para fusionar a mano)
-Lo que no se puede traducir (hooks, comandos, estilos, rutas de memoria) va al informe
-.kiro/kcc/migracion.md con el motivo y que hacer.
+What it does (NEW files only; it never overwrites anything):
+  .claude/skills/*          -> .kiro/skills/*            (same SKILL.md format)
+  .claude/agents/*.md       -> .kiro/agents/*.md         (converts the tools field)
+  .mcp.json                 -> .kiro/settings/mcp.json   (merges new servers)
+  CLAUDE.md with content    -> AGENTS.md                 (only if AGENTS.md does not exist)
+  --undo [--apply]          undoes what was created (manifest .kiro/kcc/migration.json; moves to undo-trash)
+  permissions in settings   -> .kiro/kcc/permissions.from-claude.yaml  (PROPOSAL, to merge by hand)
+What cannot be converted (hooks, commands, styles, memory paths) goes into the report
+.kiro/kcc/migration.md with the reason and what to do.
 """
 import argparse
 import filecmp
@@ -35,9 +35,9 @@ TOOL_MAP = {
 class Report:
     def __init__(self):
         self.done, self.manual = [], []
-        self.created = []      # rutas (relativas al proyecto) creadas por la migracion
-        self.mcp_added = []    # servidores anadidos a .kiro/settings/mcp.json
-        self.memory_section = False  # se anadio el bloque KCC:memoria a AGENTS.md
+        self.created = []      # paths (relative to the project) created by the migration
+        self.mcp_added = []    # servers added to .kiro/settings/mcp.json
+        self.memory_section = False  # the KCC:memoria block was added to AGENTS.md
 
     def ok(self, kind, msg):
         self.done.append((kind, msg))
@@ -45,7 +45,7 @@ class Report:
 
     def todo(self, msg):
         self.manual.append(msg)
-        print(f"[a mano  ] {msg}")
+        print(f"[manual  ] {msg}")
 
 
 def dirs_equal(a, b):
@@ -62,18 +62,18 @@ def migrate_skills(proj, apply, rep):
     dst = proj / ".kiro" / "skills"
     for d in sorted(p for p in src.iterdir() if p.is_dir()):
         if not (d / "SKILL.md").exists():
-            rep.todo(f"skill '{d.name}': no tiene SKILL.md, no se copia")
+            rep.todo(f"skill '{d.name}': has no SKILL.md, not copied")
             continue
         target = dst / d.name
         if not target.exists():
-            rep.ok("copiar", f"skill {d.name}")
+            rep.ok("copy", f"skill {d.name}")
             if apply:
                 shutil.copytree(d, target)
                 rep.created.append(target.relative_to(proj).as_posix())
         elif dirs_equal(d, target):
-            rep.ok("igual", f"skill {d.name}")
+            rep.ok("same", f"skill {d.name}")
         else:
-            rep.todo(f"skill '{d.name}' ya existe en .kiro/skills y es distinto: revisa cual conservar")
+            rep.todo(f"skill '{d.name}' already exists in .kiro/skills and differs: review which one to keep")
 
 
 def split_frontmatter(text):
@@ -91,7 +91,7 @@ def split_frontmatter(text):
 def convert_agent(text, name):
     fm, body = split_frontmatter(text)
     if fm is None:
-        return None, "sin frontmatter"
+        return None, "no frontmatter"
     desc = fm.get("description", "").strip().strip("\"'") or name
     raw = fm.get("tools", "")
     notes = []
@@ -106,10 +106,10 @@ def convert_agent(text, name):
             elif base and not base.startswith("mcp__"):
                 unknown.append(t)
         if unknown:
-            notes.append("herramientas sin equivalente: " + ", ".join(unknown))
+            notes.append("tools with no equivalent: " + ", ".join(unknown))
         tools = kiro
     else:
-        tools = ["read", "write", "shell"]  # Claude: sin campo tools = hereda todo
+        tools = ["read", "write", "shell"]  # Claude: no tools field = inherits everything
     out = "---\nname: %s\ndescription: %s\ntools: %s\n---\n%s" % (
         name, json.dumps(desc, ensure_ascii=False), json.dumps(tools), body)
     return out, "; ".join(notes)
@@ -123,15 +123,15 @@ def migrate_agents(proj, apply, rep):
     for f in sorted(src.glob("*.md")):
         target = dst / f.name
         if target.exists():
-            rep.todo(f"agente '{f.name}' ya existe en .kiro/agents: no se toca")
+            rep.todo(f"agent '{f.name}' already exists in .kiro/agents: not touched")
             continue
         out, note = convert_agent(f.read_text(encoding="utf-8"), f.stem)
         if out is None:
-            rep.todo(f"agente '{f.name}': {note}")
+            rep.todo(f"agent '{f.name}': {note}")
             continue
-        rep.ok("traducir", f"agente {f.name}" + (f"  ({note})" if note else ""))
+        rep.ok("convert", f"agent {f.name}" + (f"  ({note})" if note else ""))
         if note:
-            rep.todo(f"agente '{f.name}': {note}")
+            rep.todo(f"agent '{f.name}': {note}")
         if apply:
             dst.mkdir(parents=True, exist_ok=True)
             target.write_text(out, encoding="utf-8")
@@ -145,7 +145,7 @@ def migrate_mcp(proj, apply, rep):
     try:
         servers = json.loads(src.read_text(encoding="utf-8")).get("mcpServers", {})
     except ValueError as e:
-        rep.todo(f".mcp.json no es JSON valido ({e})")
+        rep.todo(f".mcp.json is not valid JSON ({e})")
         return
     dst = proj / ".kiro" / "settings" / "mcp.json"
     cur = {}
@@ -153,20 +153,20 @@ def migrate_mcp(proj, apply, rep):
         try:
             cur = json.loads(dst.read_text(encoding="utf-8"))
         except ValueError:
-            rep.todo(".kiro/settings/mcp.json existe pero no es JSON valido: no se toca")
+            rep.todo(".kiro/settings/mcp.json exists but is not valid JSON: not touched")
             return
     have = cur.setdefault("mcpServers", {})
     added = False
     for name, cfg in servers.items():
         if name in have:
-            rep.ok("igual", f"mcp {name} (ya estaba)")
+            rep.ok("same", f"mcp {name} (already there)")
             continue
-        rep.ok("copiar", f"mcp {name}")
+        rep.ok("copy", f"mcp {name}")
         have[name] = cfg
         added = True
         rep.mcp_added.append(name)
         if re.search(r"\$\{|\bapi[_-]?key|token|secret", json.dumps(cfg), re.I):
-            rep.todo(f"mcp '{name}': usa variables o claves; comprueba que Kiro las recibe (no se copian secretos de otro sitio)")
+            rep.todo(f"mcp '{name}': uses variables or keys; check that Kiro receives them (secrets from elsewhere are not copied)")
     if apply and added:
         existed = dst.exists()
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -176,7 +176,7 @@ def migrate_mcp(proj, apply, rep):
 
 
 def rule_to_pattern(entry):
-    """'Bash(git push:*)' -> ('shell', 'git push *'); otras herramientas -> (None, entry)."""
+    """'Bash(git push:*)' -> ('shell', 'git push *'); other tools -> (None, entry)."""
     m = re.match(r"^(\w+)(?:\((.*)\))?$", entry.strip())
     if not m:
         return None, entry
@@ -200,7 +200,7 @@ def migrate_permissions(proj, apply, rep):
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
         except ValueError:
-            rep.todo(f".claude/{name} no es JSON valido")
+            rep.todo(f".claude/{name} is not valid JSON")
             continue
         for eff in rules:
             for e in data.get("permissions", {}).get(eff, []):
@@ -213,10 +213,10 @@ def migrate_permissions(proj, apply, rep):
             hooks_found = True
         for key in ("env", "model", "statusLine", "outputStyle", "enabledPlugins", "enabledMcpjsonServers"):
             if data.get(key):
-                rep.todo(f".claude/{name}: '{key}' no tiene equivalente automatico en Kiro; revisalo a mano")
+                rep.todo(f".claude/{name}: '{key}' has no automatic equivalent in Kiro; review it by hand")
     if any(rules.values()):
-        lines = ["# Propuesta generada desde .claude/settings*.json. NO esta aplicada.",
-                 "# Copia lo que quieras al principio de ~/.kiro/settings/permissions.yaml (haz copia antes).",
+        lines = ["# Proposal generated from .claude/settings*.json. NOT applied.",
+                 "# Copy what you want to the top of ~/.kiro/settings/permissions.yaml (make a backup first).",
                  "rules:"]
         for eff in ("deny", "ask", "allow"):
             if rules[eff]:
@@ -224,17 +224,17 @@ def migrate_permissions(proj, apply, rep):
                 lines += [f"      - {json.dumps(p)}" for p in rules[eff]]
         out = proj / ".kiro" / "kcc" / "permissions.from-claude.yaml"
         n = sum(len(v) for v in rules.values())
-        rep.ok("proponer", f"{n} reglas de shell -> {out.relative_to(proj)} (para fusionar a mano)")
+        rep.ok("propose", f"{n} shell rules -> {out.relative_to(proj)} (to merge by hand)")
         if apply:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text("\n".join(lines) + "\n", encoding="utf-8")
             rep.created.append(out.relative_to(proj).as_posix())
     if other:
-        rep.todo("permisos que no son de shell (Read/Edit/WebFetch/MCP...), sin traduccion: " + "; ".join(other[:8])
+        rep.todo("non-shell permissions (Read/Edit/WebFetch/MCP...), no conversion: " + "; ".join(other[:8])
                  + (" ..." if len(other) > 8 else ""))
     if hooks_found:
-        rep.todo("hooks en .claude/settings*.json: los eventos de Kiro (formato V2, .kiro/hooks/*.json) son distintos; "
-                 "recrealos a mano. Ejemplo de hook valido: hooks/kcc-session-brief.json")
+        rep.todo("hooks in .claude/settings*.json: Kiro's events (V2 format, .kiro/hooks/*.json) are different; "
+                 "recreate them by hand. Example of a valid hook: hooks/kcc-session-brief.json")
 
 
 def migrate_instructions(proj, apply, rep):
@@ -242,34 +242,34 @@ def migrate_instructions(proj, apply, rep):
     if claude.exists():
         text = claude.read_text(encoding="utf-8").strip()
         if re.fullmatch(r"@AGENTS\.md", text):
-            rep.ok("igual", "CLAUDE.md ya apunta a AGENTS.md")
+            rep.ok("same", "CLAUDE.md already points to AGENTS.md")
         elif agents.exists() and agents.read_text(encoding="utf-8").strip() == text:
-            rep.ok("igual", "AGENTS.md ya contiene lo mismo que CLAUDE.md")
+            rep.ok("same", "AGENTS.md already has the same content as CLAUDE.md")
         elif agents.exists():
-            rep.todo("existen CLAUDE.md y AGENTS.md con contenido propio: Kiro solo lee AGENTS.md; fusiona lo que falte")
+            rep.todo("CLAUDE.md and AGENTS.md both exist with their own content: Kiro only reads AGENTS.md; merge what is missing")
         else:
-            rep.ok("copiar", "CLAUDE.md -> AGENTS.md (CLAUDE.md queda igual)")
+            rep.ok("copy", "CLAUDE.md -> AGENTS.md (CLAUDE.md stays as is)")
             if apply:
                 agents.write_text(text + "\n", encoding="utf-8")
                 rep.created.append("AGENTS.md")
             if "@" in text and re.search(r"^@\S+", text, re.M):
-                rep.todo("CLAUDE.md usa imports '@archivo': Kiro no los expande en AGENTS.md; pega o enlaza ese contenido")
+                rep.todo("CLAUDE.md uses '@file' imports: Kiro does not expand them in AGENTS.md; paste or link that content")
             if ".claude/" in text.replace("\\", "/"):
-                rep.todo("CLAUDE.md menciona rutas '.claude/...': cambialas a '.kiro/...' en AGENTS.md si Kiro debe usarlas")
+                rep.todo("CLAUDE.md mentions paths '.claude/...': change them to '.kiro/...' in AGENTS.md if Kiro should use them")
     elif not agents.exists():
-        rep.todo("no hay CLAUDE.md ni AGENTS.md: se creara AGENTS.md solo con la memoria (si hay); anade tus reglas "
-                 "(ver templates/AGENTS.md)")
+        rep.todo("there is no CLAUDE.md or AGENTS.md: AGENTS.md will be created with the memory only (if any); add your rules "
+                 "(see templates/AGENTS.md)")
     nested = [p for p in proj.rglob("CLAUDE.md")
               if p != claude and not {"node_modules", ".git", ".claude", ".kiro"} & set(p.parts)]
     for p in nested[:10]:
-        rep.todo(f"{p.relative_to(proj)}: CLAUDE.md de subcarpeta; Kiro no lo carga solo (usa steering con fileMatch)")
+        rep.todo(f"{p.relative_to(proj)}: subfolder CLAUDE.md; Kiro does not load it on its own (use steering with fileMatch)")
 
 
 MEM_BEGIN, MEM_END = "<!-- KCC:memoria:inicio -->", "<!-- KCC:memoria:fin -->"
 
 
 def find_memory_dir(proj, override=None):
-    """Memoria de Claude Code del proyecto: ~/.claude/projects/<ruta con - en vez de simbolos>/memory."""
+    """Claude Code memory of the project: ~/.claude/projects/<path with - instead of symbols>/memory."""
     if override:
         return Path(override)
     base = Path.home() / ".claude" / "projects"
@@ -283,8 +283,8 @@ def find_memory_dir(proj, override=None):
 
 
 def memory_candidates(proj, limit=5):
-    """Carpetas de memoria de Claude que PODRIAN ser de este proyecto (se movio/copio, otra ruta...).
-    Puntua por cuantos tramos finales de la ruta coinciden (UNAB-Claude coincide con ...-ESC-UNAB-Claude)."""
+    """Claude memory folders that COULD belong to this project (moved/copied, different path...).
+    Scores by how many trailing path segments match (UNAB-Claude matches ...-ESC-UNAB-Claude)."""
     base = Path.home() / ".claude" / "projects"
     if not base.is_dir():
         return []
@@ -325,14 +325,14 @@ def read_note(path):
 
 
 def render_memory_block(always, on_demand):
-    lines = [MEM_BEGIN, "## Memoria migrada de Claude Code",
-             "<!-- Generado por KCC. Edita fuera de estas marcas; lo de dentro se regenera al migrar de nuevo. -->", ""]
+    lines = [MEM_BEGIN, "## Memory migrated from Claude Code",
+             "<!-- Generated by KCC. Edit outside these markers; what is inside is regenerated when you migrate again. -->", ""]
     for n in always:
         lines += [f"### {n['name']}", f"_{n['description']}_" if n["description"] else "", "", n["body"], ""]
     if on_demand:
-        lines += ["### Notas de proyecto y referencias",
-                  "Hay notas de la memoria de Claude en `.kiro/kcc/memoria/` (indice: `.kiro/kcc/memoria/INDEX.md`). "
-                  "Consultalas cuando la tarea lo requiera; pueden estar desactualizadas, verifica antes de fiarte.", ""]
+        lines += ["### Project notes and references",
+                  "There are notes from Claude's memory in `.kiro/kcc/memory/` (index: `.kiro/kcc/memory/INDEX.md`). "
+                  "Consult them when the task requires it; they may be outdated, so verify before relying on them.", ""]
     lines.append(MEM_END)
     return "\n".join(lines) + "\n"
 
@@ -345,12 +345,12 @@ def migrate_memory(proj, apply, rep, override=None, enabled=True):
         import datetime
         cands = memory_candidates(proj)
         if cands:
-            print("[memoria?] no hay memoria de Claude para esta ruta exacta, pero hay carpetas parecidas:")
+            print("[memory?] no Claude memory for this exact path, but there are similar folders:")
             for i, c in enumerate(cands, 1):
                 when = datetime.datetime.fromtimestamp(c["mtime"]).strftime("%Y-%m-%d")
-                print(f"           {i}. {c['name']}  ({c['notes']} notas, ultima {when}, {c['score']} tramos de ruta en comun)")
-            rep.todo("memoria posible en otra ruta: si alguna es de este proyecto, repite con --memory-dir \"<carpeta memory>\" "
-                     "(rutas en ~/.claude/projects/<nombre>/memory). Pregunta al usuario cual es; no adivines")
+                print(f"          {i}. {c['name']}  ({c['notes']} notes, latest {when}, {c['score']} path segments in common)")
+            rep.todo("possible memory under another path: if one of them belongs to this project, repeat with --memory-dir \"<memory folder>\" "
+                     "(paths in ~/.claude/projects/<name>/memory). Ask the user which one it is; do not guess")
         return
     notes = [read_note(p) for p in sorted(mdir.glob("*.md")) if p.name != "MEMORY.md"]
     always = [n for n in notes if n["type"] in ("feedback", "user")]
@@ -358,10 +358,10 @@ def migrate_memory(proj, apply, rep, override=None, enabled=True):
     if not notes:
         return
     for n in always:
-        rep.ok("memoria", f"{n['name']} ({n['type']}) -> AGENTS.md (siempre cargada)")
+        rep.ok("memory", f"{n['name']} ({n['type']}) -> AGENTS.md (always loaded)")
     for n in on_demand:
-        rep.ok("memoria", f"{n['name']} ({n['type'] or 'sin tipo'}) -> .kiro/kcc/memoria/ (a demanda)")
-    rep.todo("revisa la memoria migrada: las notas pueden contener estado ya caducado; borra lo que sobre de AGENTS.md")
+        rep.ok("memory", f"{n['name']} ({n['type'] or 'no type'}) -> .kiro/kcc/memory/ (on demand)")
+    rep.todo("review the migrated memory: notes may contain already stale state; delete what is not needed from AGENTS.md")
     if not apply:
         return
     agents = proj / "AGENTS.md"
@@ -378,15 +378,15 @@ def migrate_memory(proj, apply, rep, override=None, enabled=True):
     agents.write_text(new, encoding="utf-8")
     rep.memory_section = True
     if on_demand:
-        out = proj / ".kiro" / "kcc" / "memoria"
+        out = proj / ".kiro" / "kcc" / "memory"
         out.mkdir(parents=True, exist_ok=True)
-        idx = ["# Indice de notas de proyecto (memoria de Claude Code)", "",
-               "Pueden estar desactualizadas: verifica antes de fiarte.", ""]
+        idx = ["# Index of project notes (Claude Code memory)", "",
+               "They may be outdated: verify before relying on them.", ""]
         for n in on_demand:
             (out / n["file"]).write_text(n["body"] + "\n", encoding="utf-8")
-            idx.append(f"- [{n['name']}]({n['file']}) - {n['description']} (modificada {n['modified'] or '?'})")
+            idx.append(f"- [{n['name']}]({n['file']}) - {n['description']} (modified {n['modified'] or '?'})")
         (out / "INDEX.md").write_text("\n".join(idx) + "\n", encoding="utf-8")
-        rep.created.append(".kiro/kcc/memoria")
+        rep.created.append(".kiro/kcc/memory")
 
 
 def report_unsupported(proj, rep):
@@ -394,29 +394,29 @@ def report_unsupported(proj, rep):
     if cmds.is_dir():
         names = [p.stem for p in cmds.glob("*.md")]
         if names:
-            rep.todo(f"comandos slash ({len(names)}: {', '.join(names[:6])}): Kiro no los tiene; conviertelos en skills "
-                     "o en steering con inclusion manual")
+            rep.todo(f"slash commands ({len(names)}: {', '.join(names[:6])}): Kiro does not have them; turn them into skills "
+                     "or into steering with manual inclusion")
     if (proj / ".claude" / "output-styles").is_dir():
-        rep.todo("output-styles: sin equivalente; pasa lo importante a AGENTS.md")
+        rep.todo("output-styles: no equivalent; move the important parts to AGENTS.md")
     if not find_memory_dir(proj) and not memory_candidates(proj):
-        rep.todo("no encontre memoria de Claude para este proyecto; si la tienes en otra ruta, usa --memory-dir")
+        rep.todo("no Claude memory found for this project; if you have it elsewhere, use --memory-dir")
 
 
-MANIFEST = Path(".kiro") / "kcc" / "migracion.json"
+MANIFEST = Path(".kiro") / "kcc" / "migration.json"
 
 
 def undo(proj, apply):
-    """Deshace lo que creo la migracion (segun el manifiesto). Mueve a .kiro/kcc/undo-trash, no borra."""
+    """Undoes what the migration created (per the manifest). Moves to .kiro/kcc/undo-trash, does not delete."""
     mf = proj / MANIFEST
     if not mf.exists():
-        sys.exit("No hay manifiesto de migracion en este proyecto: nada que deshacer.")
+        sys.exit("No migration manifest in this project: nothing to undo.")
     data = json.loads(mf.read_text(encoding="utf-8"))
     trash = proj / ".kiro" / "kcc" / "undo-trash"
     for rel in data.get("created", []):
         if rel == MANIFEST.as_posix():
             continue
         p = proj / rel
-        print(f"[{'quitar' if p.exists() else 'ausente':8}] {rel}")
+        print(f"[{'remove' if p.exists() else 'absent':8}] {rel}")
         if apply and p.exists():
             dest = trash / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -425,7 +425,7 @@ def undo(proj, apply):
             shutil.move(str(p), str(dest))
     ag = proj / "AGENTS.md"
     if data.get("memory_section") and ag.exists() and MEM_BEGIN in ag.read_text(encoding="utf-8"):
-        print("[quitar  ] bloque de memoria en AGENTS.md")
+        print("[remove  ] memory block in AGENTS.md")
         if apply:
             t = ag.read_text(encoding="utf-8")
             pre, rest = t.split(MEM_BEGIN, 1)
@@ -435,57 +435,57 @@ def undo(proj, apply):
     if data.get("mcp_added") and mcp.exists():
         cur = json.loads(mcp.read_text(encoding="utf-8"))
         for name in data["mcp_added"]:
-            print(f"[quitar  ] mcp {name}")
+            print(f"[remove  ] mcp {name}")
             if apply:
                 cur.get("mcpServers", {}).pop(name, None)
         if apply:
             mcp.write_text(json.dumps(cur, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if apply:
         mf.unlink()
-        print("Deshecho. Lo quitado esta en", trash, "(recuperable).")
+        print("Undone. What was removed is in", trash, "(recoverable).")
     else:
-        print("Nada tocado. Repite con --apply para deshacer.")
+        print("Nothing touched. Repeat with --apply to undo.")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Migra un proyecto de Claude Code a Kiro")
+    ap = argparse.ArgumentParser(description="Migrates a Claude Code project to Kiro")
     ap.add_argument("project")
     ap.add_argument("--apply", action="store_true")
-    ap.add_argument("--no-memory", action="store_true", help="no migrar la memoria de Claude")
-    ap.add_argument("--memory-dir", help="carpeta de memoria de Claude (si no es la habitual)")
-    ap.add_argument("--undo", action="store_true", help="deshace una migracion anterior (usa --apply para ejecutar)")
+    ap.add_argument("--no-memory", action="store_true", help="do not migrate Claude's memory")
+    ap.add_argument("--memory-dir", help="Claude memory folder (if it is not the usual one)")
+    ap.add_argument("--undo", action="store_true", help="undo a previous migration (use --apply to execute)")
     a = ap.parse_args()
     proj = Path(a.project).resolve()
     if not proj.is_dir():
-        sys.exit(f"No existe la carpeta: {proj}")
+        sys.exit(f"Folder does not exist: {proj}")
     if a.undo:
         return undo(proj, a.apply)
     has_files = any((proj / n).exists() for n in (".claude", "CLAUDE.md", ".mcp.json"))
     if not has_files and not (a.memory_dir or find_memory_dir(proj) or memory_candidates(proj)):
-        sys.exit("No parece un proyecto de Claude Code: sin .claude, CLAUDE.md ni .mcp.json, y no encuentro memoria de Claude "
-                 "para esta ruta. Si la memoria esta en otro sitio, usa --memory-dir.")
-    print("MODO:", "APLICAR" if a.apply else "SIMULACION (no se escribe nada)", "| proyecto:", proj)
+        sys.exit("This does not look like a Claude Code project: no .claude, CLAUDE.md or .mcp.json, and I cannot find Claude memory "
+                 "for this path. If the memory is elsewhere, use --memory-dir.")
+    print("MODE:", "APPLY" if a.apply else "DRY RUN (nothing is written)", "| project:", proj)
     rep = Report()
     for step in (migrate_instructions, migrate_skills, migrate_agents, migrate_mcp, migrate_permissions):
         step(proj, a.apply, rep)
     migrate_memory(proj, a.apply, rep, a.memory_dir, not a.no_memory)
     report_unsupported(proj, rep)
     if a.apply:
-        out = proj / ".kiro" / "kcc" / "migracion.md"
+        out = proj / ".kiro" / "kcc" / "migration.md"
         out.parent.mkdir(parents=True, exist_ok=True)
-        lines = ["# Migracion Claude Code -> Kiro", "", "## Hecho"]
-        lines += [f"- {k}: {m}" for k, m in rep.done] or ["- nada"]
-        lines += ["", "## Para hacer a mano"] + [f"- [ ] {m}" for m in rep.manual]
+        lines = ["# Claude Code -> Kiro migration", "", "## Done"]
+        lines += [f"- {k}: {m}" for k, m in rep.done] or ["- nothing"]
+        lines += ["", "## To do by hand"] + [f"- [ ] {m}" for m in rep.manual]
         out.write_text("\n".join(lines) + "\n", encoding="utf-8")
         mf = proj / MANIFEST
         old = json.loads(mf.read_text(encoding="utf-8")) if mf.exists() else {"created": [], "mcp_added": []}
-        created = old["created"] + [c for c in rep.created + [".kiro/kcc/migracion.md", MANIFEST.as_posix()] if c not in old["created"]]
+        created = old["created"] + [c for c in rep.created + [".kiro/kcc/migration.md", MANIFEST.as_posix()] if c not in old["created"]]
         mf.write_text(json.dumps({"created": created, "mcp_added": old["mcp_added"] + rep.mcp_added,
                                          "memory_section": bool(old.get("memory_section") or rep.memory_section)}, indent=2) + "\n", encoding="utf-8")
-        print("\nInforme guardado en", out)
+        print("\nReport saved in", out)
     else:
-        print("\nNada escrito. Repite con --apply para aplicar.")
-    print("Despues: abre un chat NUEVO en Kiro en esa carpeta.")
+        print("\nNothing written. Repeat with --apply to apply.")
+    print("Afterwards: open a NEW chat in Kiro in that folder.")
 
 
 if __name__ == "__main__":

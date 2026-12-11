@@ -37,7 +37,7 @@ Finally, open a new Kiro chat in the project folder. Undo anything with `--unins
 | `AGENTS.md` and `CLAUDE.md` | your project | Rules shared by Kiro and Claude Code (**edit them to taste**) |
 | Startup hook (optional) | `<project>/.kiro/hooks/` | On chat open: date, pending tasks and git status |
 
-Note: rules, agents, templates and the skill-manager are in English. The messages printed by `install.py` and `migrate_claude.py`, and the `claude-to-kiro` skill's report texts, are still in Spanish.
+Note: everything the tools print and install is in English. Only the evaluation notes in `eval/` are still in Spanish.
 
 ## Install
 
@@ -68,11 +68,11 @@ Copies only what is new (never overwrites): `.claude/skills` to `.kiro/skills`, 
 `.kiro/agents` (tools translated), `.mcp.json` to `.kiro/settings/mcp.json`, and `CLAUDE.md` to `AGENTS.md`
 when there is none. Shell permissions from `.claude/settings*.json` become a *proposal* file
 (`.kiro/kcc/permissions.from-claude.yaml`) to merge by hand. Hooks, slash commands, output styles and Claude's
-memory have no automatic equivalent; they are listed in `.kiro/kcc/migracion.md` with what to do.
+memory have no automatic equivalent; they are listed in `.kiro/kcc/migration.md` with what to do.
 
 **Claude's memory:** if the project has memory notes in `~/.claude/projects/...`, `feedback` and `user` notes are
 copied into a marked block of `AGENTS.md` (always loaded); `project` and `reference` notes go to
-`.kiro/kcc/memoria/` with an `INDEX.md` that Kiro reads on demand. Works even if the project has no Claude files at all: memory is looked up by project path, and if the exact path has none,
+`.kiro/kcc/memory/` with an `INDEX.md` that Kiro reads on demand. Works even if the project has no Claude files at all: memory is looked up by project path, and if the exact path has none,
 similar folders are listed (moved or copied projects) so you can pick one with `--memory-dir`. Use `--no-memory` to skip it or
 `--memory-dir <folder>` for a non-standard location. Review it: notes may hold stale state.
 

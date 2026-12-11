@@ -21,10 +21,10 @@ It only creates NEW files and never overwrites anything. Without `--apply` it wr
 | `.mcp.json` | `.kiro/settings/mcp.json` (merged, existing servers kept) |
 | `CLAUDE.md` | `AGENTS.md` (only if there is none; `CLAUDE.md` stays as is) |
 | shell rules in `.claude/settings*.json` | proposal file `.kiro/kcc/permissions.from-claude.yaml` (NOT applied) |
-| memory notes in `~/.claude/projects/...` | `feedback`/`user` notes into a marked block of `AGENTS.md`; `project`/`reference` notes into `.kiro/kcc/memoria/` with an `INDEX.md` |
+| memory notes in `~/.claude/projects/...` | `feedback`/`user` notes into a marked block of `AGENTS.md`; `project`/`reference` notes into `.kiro/kcc/memory/` with an `INDEX.md` |
 
 Hooks, slash commands, output styles and `settings.json` keys like `model` have no automatic equivalent:
-they are listed in the report `.kiro/kcc/migracion.md`.
+they are listed in the report `.kiro/kcc/migration.md`.
 
 ## Steps
 
@@ -32,16 +32,16 @@ they are listed in the report `.kiro/kcc/migracion.md`.
    Claude files at all and only memory notes stored elsewhere: the tool still searches for them.
 2. Run the simulation (no `--apply`) and show the user the result in a short table: what would be copied, what
    goes to `AGENTS.md`, what stays manual.
-3. If the output has a `[memoria?]` list, there is no memory for this exact path but there are similar ones
+3. If the output has a `[memory?]` list, there is no memory for this exact path but there are similar ones
    (the project may have been moved or copied). Show the list and ASK which one, if any, is this project's;
    never guess. Re-run with `--memory-dir "<that folder>/memory"`.
-   If the output has `[memoria]` lines, tell the user which notes would always be loaded (`feedback`, `user`)
+   If the output has `[memory]` lines, tell the user which notes would always be loaded (`feedback`, `user`)
    and which are on demand, and that notes may hold stale state worth reviewing.
 4. **Stop and wait for an explicit yes.** Do not apply on your own.
 5. After the yes, run the same command with `--apply`. Then verify: `AGENTS.md` exists, each migrated skill has
-   its `SKILL.md` in `.kiro/skills/`, and `.kiro/kcc/migracion.md` was written. Do not report "done" before
+   its `SKILL.md` in `.kiro/skills/`, and `.kiro/kcc/migration.md` was written. Do not report "done" before
    checking.
-6. Read `.kiro/kcc/migracion.md` and tell the user the manual items. Offer to fix path mentions such as
+6. Read `.kiro/kcc/migration.md` and tell the user the manual items. Offer to fix path mentions such as
    `.claude/skills` in `AGENTS.md` (change to `.kiro/skills`), but only edit after their yes.
 7. Tell the user to open a NEW chat in that folder so Kiro loads `AGENTS.md` and the skills.
 

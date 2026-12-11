@@ -16,8 +16,8 @@ class CrlfTest(unittest.TestCase):
             a.write_bytes(b"uno\ndos\n")
             b.write_bytes(b"uno\r\ndos\r\n")
             c.write_bytes(b"uno\ntres\n")
-            self.assertEqual(install.status(a, b), "igual")
-            self.assertEqual(install.status(a, c), "difiere")
+            self.assertEqual(install.status(a, b), "same")
+            self.assertEqual(install.status(a, c), "differs")
 
 
 if __name__ == "__main__":

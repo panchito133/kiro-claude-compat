@@ -1,7 +1,7 @@
-# Reglas recomendadas. NO se aplican solas: fusionar a mano en
-# ~/.kiro/settings/permissions.yaml tras revisar.
-# Esquema inferido de la documentación (kiro.dev/docs/permissions); verificar en F0.
-# Orden de evaluación: deny > ask > allow.
+# Recommended rules. They are NOT applied automatically: merge them by hand into
+# ~/.kiro/settings/permissions.yaml after reviewing them (back the file up first).
+# Schema inferred from the documentation (kiro.dev/docs/permissions); check it against your Kiro version.
+# Evaluation order: deny > ask > allow.
 rules:
   - capability: shell
     match: ["rm -rf *", "rm -r /*", "Remove-Item * -Recurse -Force*", "git push --force*",

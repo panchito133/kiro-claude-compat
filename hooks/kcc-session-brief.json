@@ -2,8 +2,8 @@
   "version": "v1",
   "hooks": [
     {
-      "name": "KCC: contexto al iniciar",
-      "description": "Al abrir un chat nuevo, da al agente la fecha, las tareas pendientes de .kiro/kcc/todo.md y el estado de git. Solo ejecuta un script local de lectura; no gasta creditos de agente.",
+      "name": "KCC: session briefing",
+      "description": "When a new chat opens, gives the agent the date, the pending tasks from .kiro/kcc/todo.md and the git status. It only runs a local read-only script; it spends no agent credits.",
       "trigger": "SessionStart",
       "action": {
         "type": "command",

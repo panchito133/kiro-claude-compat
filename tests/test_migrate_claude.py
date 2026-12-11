@@ -72,7 +72,7 @@ class EndToEnd(unittest.TestCase):
         self.assertIn("fs", json.loads((k / "settings" / "mcp.json").read_text(encoding="utf-8"))["mcpServers"])
         self.assertIn("git push --force *", (k / "kcc" / "permissions.from-claude.yaml").read_text(encoding="utf-8"))
         self.assertTrue((self.root / "AGENTS.md").exists())
-        self.assertTrue((k / "kcc" / "migracion.md").exists())
+        self.assertTrue((k / "kcc" / "migration.md").exists())
 
     def test_never_overwrites_and_is_idempotent(self):
         run(self.root, "--apply")
@@ -80,12 +80,12 @@ class EndToEnd(unittest.TestCase):
         skill.write_text("MODIFICADO", encoding="utf-8")
         r = run(self.root, "--apply")
         self.assertEqual(skill.read_text(encoding="utf-8"), "MODIFICADO")
-        self.assertIn("revisa cual conservar", r.stdout)
+        self.assertIn("review which one to keep", r.stdout)
 
     def test_path_hint_only_when_claude_md_mentions_claude_dir(self):
-        self.assertNotIn("menciona rutas", run(self.root).stdout)
+        self.assertNotIn("mentions paths", run(self.root).stdout)
         (self.root / "CLAUDE.md").write_text("usa los skills de .claude/skills\n", encoding="utf-8")
-        self.assertIn("menciona rutas", run(self.root).stdout)
+        self.assertIn("mentions paths", run(self.root).stdout)
 
     def test_existing_agents_md_is_kept(self):
         (self.root / "AGENTS.md").write_text("MIO", encoding="utf-8")
@@ -139,8 +139,8 @@ class MemoryMigration(unittest.TestCase):
 
     def test_dry_run_lists_but_writes_nothing(self):
         r = self.go()
-        self.assertIn("siempre cargada", r.stdout)
-        self.assertIn("a demanda", r.stdout)
+        self.assertIn("always loaded", r.stdout)
+        self.assertIn("on demand", r.stdout)
         self.assertFalse((self.root / "AGENTS.md").exists())
 
     def test_feedback_goes_to_agents_and_project_notes_on_demand(self):
@@ -148,9 +148,9 @@ class MemoryMigration(unittest.TestCase):
         ag = (self.root / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("Usa texto plano.", ag)
         self.assertNotIn("El examen es el viernes.", ag)  # no se carga siempre
-        self.assertIn("kcc/memoria/INDEX.md", ag)
-        self.assertTrue((self.root / ".kiro" / "kcc" / "memoria" / "pr.md").exists())
-        self.assertIn("pr.md", (self.root / ".kiro" / "kcc" / "memoria" / "INDEX.md").read_text(encoding="utf-8"))
+        self.assertIn("kcc/memory/INDEX.md", ag)
+        self.assertTrue((self.root / ".kiro" / "kcc" / "memory" / "pr.md").exists())
+        self.assertIn("pr.md", (self.root / ".kiro" / "kcc" / "memory" / "INDEX.md").read_text(encoding="utf-8"))
 
     def test_rerun_does_not_duplicate_block(self):
         self.go("--apply")
@@ -167,12 +167,12 @@ class MemoryMigration(unittest.TestCase):
         after = (self.root / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("regla propia", after)
         self.assertNotIn("KCC:memoria", after)
-        self.assertFalse((self.root / ".kiro" / "kcc" / "memoria").exists())
+        self.assertFalse((self.root / ".kiro" / "kcc" / "memory").exists())
 
     def test_no_memory_flag(self):
         self.go("--apply", "--no-memory")
         self.assertNotIn("KCC:memoria", (self.root / "AGENTS.md").read_text(encoding="utf-8"))
-        self.assertFalse((self.root / ".kiro" / "kcc" / "memoria").exists())
+        self.assertFalse((self.root / ".kiro" / "kcc" / "memory").exists())
 
 
 class MemoryDiscovery(unittest.TestCase):
@@ -215,8 +215,8 @@ class MemoryDiscovery(unittest.TestCase):
         self.add_memory(self.enc(Path(self.proj.anchor) / "Otro" / "MiProyecto"))
         r = self.go("--apply")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("[memoria?]", r.stdout)
-        self.assertIn("1 tramos", r.stdout)
+        self.assertIn("[memory?]", r.stdout)
+        self.assertIn("1 path segments", r.stdout)
         self.assertFalse((self.proj / "AGENTS.md").exists())  # no adivina: hay que elegir
 
     def test_memory_dir_option_applies_chosen_candidate(self):

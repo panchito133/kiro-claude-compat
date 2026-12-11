@@ -65,10 +65,10 @@ Solo copia lo nuevo (nunca sobrescribe): `.claude/skills` a `.kiro/skills`, `.cl
 (traduce las herramientas), `.mcp.json` a `.kiro/settings/mcp.json` y `CLAUDE.md` a `AGENTS.md` si no hay. Los
 permisos de shell de `.claude/settings*.json` salen como *propuesta* (`.kiro/kcc/permissions.from-claude.yaml`)
 para fusionar a mano. Hooks, comandos slash, estilos de salida y la memoria de Claude no tienen equivalente
-automático: quedan en `.kiro/kcc/migracion.md` con qué hacer.
+automático: quedan en `.kiro/kcc/migration.md` con qué hacer.
 **Memoria de Claude:** si el proyecto tiene notas en `~/.claude/projects/...`, las de tipo `feedback` y `user` se
 copian a un bloque marcado de `AGENTS.md` (siempre cargado); las de `project` y `reference` van a
-`.kiro/kcc/memoria/` con un `INDEX.md` que Kiro consulta a demanda. Funciona aunque el proyecto no tenga ningún archivo de Claude: busca la memoria por la ruta del proyecto y, si no hay
+`.kiro/kcc/memory/` con un `INDEX.md` que Kiro consulta a demanda. Funciona aunque el proyecto no tenga ningún archivo de Claude: busca la memoria por la ruta del proyecto y, si no hay
 exacta, lista carpetas parecidas (proyectos movidos o copiados) para elegir una con `--memory-dir`. `--no-memory` la omite y `--memory-dir <carpeta>`
 indica otra ruta. Revísala: las notas pueden traer estado caducado.
 
