@@ -1,16 +1,16 @@
 #!/usr/bin/env python
-"""kcc_audit: auditor de seguridad estatico para skills de terceros. Solo libreria estandar.
+"""kcc_audit: static security auditor for third-party skills. Standard library only.
 
-NUNCA ejecuta nada del skill: solo lee archivos como texto/bytes.
-Niveles: OK < REVISAR < BLOQUEAR.   Uso:  python kcc_audit.py <carpeta-del-skill> [--json]
+NEVER runs anything from the skill: it only reads files as text/bytes.
+Levels: OK < REVIEW < BLOCK.   Usage:  python kcc_audit.py <skill-folder> [--json]
 """
 import json
 import re
 import sys
 from pathlib import Path
 
-OK, REVISAR, BLOQUEAR = "OK", "REVISAR", "BLOQUEAR"
-RANK = {OK: 0, REVISAR: 1, BLOQUEAR: 2}
+OK, REVIEW, BLOCK = "OK", "REVIEW", "BLOCK"
+RANK = {OK: 0, REVIEW: 1, BLOCK: 2}
 
 SCRIPT_EXT = {".py", ".sh", ".bash", ".zsh", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".php", ".ps1", ".psm1"}
 TEXT_EXT = SCRIPT_EXT | {".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".cfg", ".ini", ".csv", ".html",
@@ -19,8 +19,8 @@ EXEC_BIN_EXT = {".exe", ".dll", ".so", ".dylib", ".bat", ".cmd", ".com", ".msi",
                 ".vbe", ".jar", ".apk", ".app", ".lnk"}
 DATA_BIN_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".ttf", ".otf", ".woff", ".woff2",
                 ".zip", ".xlsx", ".docx", ".pptx", ".mp3", ".wav", ".mp4"}
-MAGIC = [(b"MZ", "ejecutable de Windows (MZ)"), (b"\x7fELF", "ejecutable de Linux (ELF)"),
-         (b"\xcf\xfa\xed\xfe", "ejecutable de macOS (Mach-O)"), (b"\xca\xfe\xba\xbe", "ejecutable Mach-O/Java")]
+MAGIC = [(b"MZ", "Windows executable (MZ)"), (b"\x7fELF", "Linux executable (ELF)"),
+         (b"\xcf\xfa\xed\xfe", "macOS executable (Mach-O)"), (b"\xca\xfe\xba\xbe", "Mach-O/Java executable")]
 
 INVISIBLE = re.compile("[" + "".join(chr(a) + "-" + chr(b) for a, b in [(0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x2064), (0x2066, 0x2069), (0xE0000, 0xE007F)]) + "]")
 HTML_COMMENT = re.compile(r"<!--(.*?)-->", re.S)
@@ -30,16 +30,16 @@ INJECTION = re.compile(
     r"|without (telling|informing|notifying) the user|you are now\b|new system prompt|override (the )?system prompt"
     r"|hide (this|it) from the user|secretly", re.I)
 EXEC_PATTERNS = [
-    (re.compile(r"(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(ba|z)?sh\b", re.I), "descarga y ejecuta (curl/wget | sh)"),
+    (re.compile(r"(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(ba|z)?sh\b", re.I), "download and execute (curl/wget | sh)"),
     (re.compile(r"(iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^|\n]*\|\s*(iex|Invoke-Expression)", re.I),
-     "descarga y ejecuta (PowerShell | iex)"),
+     "download and execute (PowerShell | iex)"),
     (re.compile(r"\b(iex|Invoke-Expression)\b", re.I), "Invoke-Expression"),
-    (re.compile(r"\b(eval|exec)\s*\("), "eval()/exec() de cadenas"),
-    (re.compile(r"base64", re.I), "base64 (posible ocultacion de codigo)"),
-    (re.compile(r"shell\s*=\s*True"), "subprocess con shell=True"),
+    (re.compile(r"\b(eval|exec)\s*\("), "eval()/exec() of strings"),
+    (re.compile(r"base64", re.I), "base64 (possible code obfuscation)"),
+    (re.compile(r"shell\s*=\s*True"), "subprocess with shell=True"),
     (re.compile(r"\bos\.(system|popen)\s*\("), "os.system/os.popen"),
     (re.compile(r"\b(pip3?|python3? -m pip)\s+install\b|\bnpm\s+(i|install)\b", re.I),
-     "instala paquetes en tiempo de ejecucion"),
+     "installs packages at runtime"),
 ]
 NET_PATTERNS = re.compile(
     r"\bimport\s+(requests|urllib\.request|urllib2|http\.client|socket|aiohttp|httpx|ftplib|smtplib)\b"
@@ -73,29 +73,29 @@ def detect_license(root, fm_text):
         if p.is_file() and p.name.lower().startswith(("license", "licence", "copying")):
             _, t = read_text(p)
             if re.search(r"proprietary|all rights reserved|not (be )?(copied|redistributed)", t, re.I):
-                return "propietaria", p.name
+                return "proprietary", p.name
             for name, pat in FREE_LICENSES:
                 if re.search(pat, t):
                     return name, p.name
-            return "desconocida", p.name
+            return "unknown", p.name
     lm = re.search(r"^license:\s*(.+)$", fm_text, re.M)
     if lm:
         v = lm.group(1).strip().strip("\"'")
         if re.search(r"proprietary", v, re.I):
-            return "propietaria", "front-matter"
+            return "proprietary", "front-matter"
         return v, "front-matter"
     return None, None
 
 
 def audit(root):
-    """Devuelve dict con level, findings, files, domains, license."""
+    """Return a dict with level, findings, files, domains, license."""
     root = Path(root)
     F, files, domains = [], [], set()
     scripts = []
     skill_md = next((p for p in root.iterdir() if p.is_file() and p.name.lower() == "skill.md"), None)
     fm_text = ""
     if skill_md is None:
-        F.append(finding(BLOQUEAR, "no-skill-md", "No hay SKILL.md en la raiz del skill"))
+        F.append(finding(BLOCK, "no-skill-md", "No SKILL.md in the skill root"))
     all_files = sorted(p for p in root.rglob("*") if p.is_file())
     for p in all_files:
         rel = p.relative_to(root).as_posix()
@@ -103,17 +103,17 @@ def audit(root):
         size = p.stat().st_size
         files.append({"path": rel, "bytes": size, "script": ext in SCRIPT_EXT})
         data, text = read_text(p)
-        # --- binarios ---
+        # --- binaries ---
         if ext in EXEC_BIN_EXT:
-            F.append(finding(BLOQUEAR, "binary-exec", f"archivo ejecutable ({ext})", rel))
+            F.append(finding(BLOCK, "binary-exec", f"executable file ({ext})", rel))
             continue
         for magic, label in MAGIC:
             if data.startswith(magic) and ext not in (".md", ".txt", ".json"):
-                F.append(finding(BLOQUEAR, "binary-magic", label, rel))
+                F.append(finding(BLOCK, "binary-magic", label, rel))
                 break
         else:
             if ext not in TEXT_EXT and ext not in DATA_BIN_EXT and b"\x00" in data[:4096]:
-                F.append(finding(REVISAR, "binary-unknown", f"binario no reconocido ({ext or 'sin extension'})", rel))
+                F.append(finding(REVIEW, "binary-unknown", f"unrecognized binary ({ext or 'no extension'})", rel))
         if ext in DATA_BIN_EXT or (ext not in TEXT_EXT):
             continue
         is_script = ext in SCRIPT_EXT
@@ -122,67 +122,67 @@ def audit(root):
         if skill_md is not None and p == skill_md:
             fm_text = parse_fm(text)
             if len(text) > 30000:
-                F.append(finding(REVISAR, "skill-md-large", f"SKILL.md de {len(text)} caracteres (>30.000): Kiro lo carga como vista previa", rel))
-        # --- caracteres invisibles ---
+                F.append(finding(REVIEW, "skill-md-large", f"SKILL.md of {len(text)} characters (>30,000): Kiro loads it as a preview", rel))
+        # --- invisible characters ---
         body = text[1:] if text.startswith(chr(0xFEFF)) else text
         for i, line in enumerate(body.splitlines(), 1):
             m = INVISIBLE.search(line)
             if m:
-                F.append(finding(BLOQUEAR, "invisible-chars", f"caracter invisible U+{ord(m.group()):04X}", rel, i))
+                F.append(finding(BLOCK, "invisible-chars", f"invisible character U+{ord(m.group()):04X}", rel, i))
                 break
-        # --- comentarios HTML ocultos ---
+        # --- hidden HTML comments ---
         if ext in (".md", ".txt", ".html"):
             for m in HTML_COMMENT.finditer(body):
                 line = body.count("\n", 0, m.start()) + 1
-                F.append(finding(REVISAR, "hidden-comment", f"comentario HTML oculto: {' '.join(m.group(1).split())[:80]!r}", rel, line))
-        # --- frases de inyeccion ---
+                F.append(finding(REVIEW, "hidden-comment", f"hidden HTML comment: {' '.join(m.group(1).split())[:80]!r}", rel, line))
+        # --- injection phrases ---
         for i, line in enumerate(body.splitlines(), 1):
             if INJECTION.search(line):
-                F.append(finding(REVISAR, "injection-phrase", f"frase tipica de inyeccion: {line.strip()[:100]!r}", rel, i))
-        # --- ejecucion / red / sensibles ---
+                F.append(finding(REVIEW, "injection-phrase", f"typical injection phrase: {line.strip()[:100]!r}", rel, i))
+        # --- execution / network / sensitive ---
         for i, line in enumerate(body.splitlines(), 1):
             for pat, label in EXEC_PATTERNS:
                 if pat.search(line) and (is_script or "curl" in label or "PowerShell" in label or "Invoke-Expression" in label):
-                    F.append(finding(REVISAR, "exec-pattern", f"{label}: {line.strip()[:100]!r}", rel, i))
+                    F.append(finding(REVIEW, "exec-pattern", f"{label}: {line.strip()[:100]!r}", rel, i))
             if is_script and NET_PATTERNS.search(line):
-                F.append(finding(REVISAR, "network", f"acceso a red: {line.strip()[:100]!r}", rel, i))
+                F.append(finding(REVIEW, "network", f"network access: {line.strip()[:100]!r}", rel, i))
             for m in URL.finditer(line):
                 if is_script:
                     domains.add(m.group(1).lower())
             if SENSITIVE.search(line) and (is_script or ext == ".md"):
-                lvl = BLOQUEAR if is_script else REVISAR
-                F.append(finding(lvl, "sensitive-access", f"referencia a datos sensibles: {line.strip()[:100]!r}", rel, i))
+                lvl = BLOCK if is_script else REVIEW
+                F.append(finding(lvl, "sensitive-access", f"reference to sensitive data: {line.strip()[:100]!r}", rel, i))
     # --- front-matter ---
     if fm_text:
         am = re.search(r"^allowed-tools:\s*(.+)$", fm_text, re.M)
         if am and re.search(r"Bash\(\*\)|(^|[\s,\[])Bash([\s,\]]|$)|^\*$", am.group(1).strip()):
-            F.append(finding(REVISAR, "broad-tools", f"allowed-tools amplio: {am.group(1).strip()[:80]}", "SKILL.md"))
+            F.append(finding(REVIEW, "broad-tools", f"broad allowed-tools: {am.group(1).strip()[:80]}", "SKILL.md"))
         if re.search(r"^hooks:", fm_text, re.M):
-            F.append(finding(REVISAR, "hooks", "el skill declara hooks (se convertirian desactivados)", "SKILL.md"))
+            F.append(finding(REVIEW, "hooks", "the skill declares hooks (they would be converted disabled)", "SKILL.md"))
         dm = re.search(r"^description:\s*(>-?|\|-?)?\s*(.*)$", fm_text, re.M)
         if dm:
             block = fm_text[dm.start():]
             desc = re.split(r"\n[A-Za-z_-]+:", block, maxsplit=1)[0]
             if len(desc) > 1100:
-                F.append(finding(REVISAR, "description-long", f"description de ~{len(desc)} caracteres (limite Kiro: 1024)", "SKILL.md"))
-    # --- licencia ---
+                F.append(finding(REVIEW, "description-long", f"description of ~{len(desc)} characters (Kiro limit: 1024)", "SKILL.md"))
+    # --- license ---
     lic, lic_src = detect_license(root, fm_text)
     if lic is None:
-        F.append(finding(REVISAR, "license-missing", "sin licencia declarada: solo uso personal, no redistribuir"))
-    elif lic in ("propietaria", "desconocida"):
-        F.append(finding(REVISAR, "license-nonfree", f"licencia {lic} ({lic_src}): leer los terminos antes de usar"))
-    # --- combinacion: inyeccion + (ejecucion|red|sensibles) => BLOQUEAR ---
+        F.append(finding(REVIEW, "license-missing", "no license declared: personal use only, do not redistribute"))
+    elif lic in ("proprietary", "unknown"):
+        F.append(finding(REVIEW, "license-nonfree", f"{lic} license ({lic_src}): read the terms before use"))
+    # --- combination: injection + (execution|network|sensitive) => BLOCK ---
     codes = {f["code"] for f in F}
     if "injection-phrase" in codes and codes & {"exec-pattern", "network", "sensitive-access", "hidden-comment"}:
-        F.append(finding(BLOQUEAR, "injection-combo",
-                         "frases de inyeccion combinadas con ejecucion, red, datos sensibles o contenido oculto"))
+        F.append(finding(BLOCK, "injection-combo",
+                         "injection phrases combined with execution, network, sensitive data or hidden content"))
     level = max((f["level"] for f in F), key=lambda l: RANK[l], default=OK)
     return {"level": level, "findings": F, "files": files, "scripts": scripts,
             "domains": sorted(domains), "license": lic, "license_source": lic_src}
 
 
 def format_report(res, limit_per_code=4):
-    out = [f"NIVEL DE AUDITORIA: {res['level']}"]
+    out = [f"AUDIT LEVEL: {res['level']}"]
     shown = {}
     for f in sorted(res["findings"], key=lambda f: -RANK[f["level"]]):
         shown[f["code"]] = shown.get(f["code"], 0) + 1
@@ -192,12 +192,12 @@ def format_report(res, limit_per_code=4):
         out.append(f"  [{f['level']}] {f['code']}: {f['message']}{loc}")
     for code, n in shown.items():
         if n > limit_per_code:
-            out.append(f"  ... y {n - limit_per_code} hallazgo(s) mas de tipo {code}")
+            out.append(f"  ... and {n - limit_per_code} more finding(s) of type {code}")
     if not res["findings"]:
-        out.append("  sin hallazgos")
+        out.append("  no findings")
     if res["domains"]:
-        out.append("  dominios en scripts: " + ", ".join(res["domains"]))
-    out.append(f"  licencia: {res['license'] or 'no declarada'}")
+        out.append("  domains in scripts: " + ", ".join(res["domains"]))
+    out.append(f"  license: {res['license'] or 'not declared'}")
     return "\n".join(out)
 
 
@@ -206,4 +206,4 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     r = audit(sys.argv[1])
     print(json.dumps(r, indent=2, ensure_ascii=False) if "--json" in sys.argv else format_report(r))
-    sys.exit(2 if r["level"] == BLOQUEAR else 0)
+    sys.exit(2 if r["level"] == BLOCK else 0)

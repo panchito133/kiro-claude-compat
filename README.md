@@ -37,7 +37,7 @@ Finally, open a new Kiro chat in the project folder. Undo anything with `--unins
 | `AGENTS.md` and `CLAUDE.md` | your project | Rules shared by Kiro and Claude Code (**edit them to taste**) |
 | Startup hook (optional) | `<project>/.kiro/hooks/` | On chat open: date, pending tasks and git status |
 
-Note: the steering rules and templates are in English. The two agents, the skill-manager and the installer messages are still in Spanish.
+Note: rules, agents, templates and the skill-manager are in English. The messages printed by `install.py` and `migrate_claude.py`, and the `claude-to-kiro` skill's report texts, are still in Spanish.
 
 ## Install
 

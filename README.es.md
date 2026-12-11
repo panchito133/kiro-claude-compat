@@ -95,9 +95,9 @@ permisos.
 ## Usar skills (desde el chat de Kiro)
 
 Pide en lenguaje normal: *"busca un skill para trabajar con PDF"*, *"instala este skill: github.com/…"*,
-*"qué skills tengo"*, *"quita el skill X"*. Kiro descarga a cuarentena, audita (OK / REVISAR / BLOQUEAR), te
+*"qué skills tengo"*, *"quita el skill X"*. Kiro descarga a cuarentena, audita (OK / REVIEW / BLOCK), te
 enseña lo que hacen los scripts y **no instala sin tu sí**; aparece además un cuadro de permisos (segunda barrera).
-Se instala por defecto en el proyecto actual y queda fijado a un commit. Con BLOQUEAR no se instala.
+Se instala por defecto en el proyecto actual y queda fijado a un commit. Con BLOCK no se instala.
 
 Comando directo: `python "C:\Users\<tu usuario>\.kiro\skills\skill-manager\scripts\kskill.py" <search|inspect|install|list|update|disable|enable|remove>`
 (`--json` va antes del comando). `update` solo compara y muestra el diff; nunca actualiza solo.

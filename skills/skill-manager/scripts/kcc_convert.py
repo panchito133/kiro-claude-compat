@@ -1,18 +1,18 @@
 #!/usr/bin/env python
-"""Conversor local Claude -> Kiro para skills (F2). Solo libreria estandar.
+"""Local Claude -> Kiro skill converter (F2). Standard library only.
 
-  python kcc_convert.py <carpeta-skill> [<carpeta-skill> ...] --dest <carpeta-skills-kiro>
-        [--skill-dir-as <ruta>] [--python python] [--apply]
+  python kcc_convert.py <skill-folder> [<skill-folder> ...] --dest <kiro-skills-folder>
+        [--skill-dir-as <path>] [--python python] [--apply]
 
-Simula por defecto; --apply escribe. Nunca modifica el original.
-Cambios (todos listados en pantalla):
-  - ${CLAUDE_SKILL_DIR}  -> <dest-relativo>/<nombre>   (ver --skill-dir-as)
-  - $ARGUMENTS           -> frase equivalente en lenguaje natural
-  - python3              -> --python (por defecto "python", valido en Windows)
+Dry run by default; --apply writes. Never modifies the original.
+Changes (all listed on screen):
+  - ${CLAUDE_SKILL_DIR}  -> <relative-dest>/<name>   (see --skill-dir-as)
+  - $ARGUMENTS           -> equivalent natural-language phrase
+  - python3              -> --python (default "python", valid on Windows)
   - argument-hint        -> metadata.argument_hint
   - allowed-tools, model, effort, context, agent, disable-model-invocation,
-    user-invocable, paths, hooks -> se avisan (no se traducen solos en esta version)
-El resto de archivos del skill (scripts, ejemplos) se copian tal cual.
+    user-invocable, paths, hooks -> warned about (not translated automatically in this version)
+All other skill files (scripts, examples) are copied as-is.
 """
 import argparse
 import re
@@ -28,7 +28,7 @@ UNSUPPORTED = ("allowed-tools", "disallowed-tools", "model", "effort", "context"
 def split_front_matter(text):
     m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", text, re.S)
     if not m:
-        raise ValueError("SKILL.md sin front-matter")
+        raise ValueError("SKILL.md has no front-matter")
     return m.group(1), text[m.end():]
 
 
@@ -41,13 +41,13 @@ def convert(src, dest_root, skill_dir_as, python_cmd, name=None):
     fm, body = split_front_matter(text)
     name = name or src.name
     if not re.fullmatch(r"[a-z0-9-]{1,64}", name):
-        raise ValueError(f"nombre de carpeta no valido para Kiro: {name}")
+        raise ValueError(f"folder name not valid for Kiro: {name}")
     changes, warnings = [], []
 
     keys = top_level_keys(fm)
     for k in keys:
         if k in UNSUPPORTED:
-            warnings.append(f"campo '{k}' sin traduccion automatica (se deja tal cual en el front-matter)")
+            warnings.append(f"field '{k}' has no automatic translation (left as-is in the front-matter)")
 
     # argument-hint -> metadata.argument_hint
     hint = re.search(r'^argument-hint:\s*(.*)$', fm, re.M)
@@ -55,7 +55,7 @@ def convert(src, dest_root, skill_dir_as, python_cmd, name=None):
         fm = re.sub(r'^argument-hint:.*\n?', '', fm, flags=re.M).rstrip("\n")
         value = hint.group(1).strip()
         if "metadata:" in fm:
-            warnings.append("ya habia 'metadata:'; argument_hint NO se anadio")
+            warnings.append("'metadata:' already existed; argument_hint was NOT added")
         else:
             fm += f"\nmetadata:\n  argument_hint: {value}"
             changes.append("argument-hint -> metadata.argument_hint")
@@ -69,7 +69,7 @@ def convert(src, dest_root, skill_dir_as, python_cmd, name=None):
     n = body.count("$ARGUMENTS")
     body = body.replace("$ARGUMENTS", ARGS_TEXT.format(name=name))
     if n:
-        changes.append(f"{n}x $ARGUMENTS -> frase en lenguaje natural")
+        changes.append(f"{n}x $ARGUMENTS -> natural-language phrase")
 
     if python_cmd != "python3":
         n = len(re.findall(r"\bpython3\b", body))
@@ -84,13 +84,13 @@ def convert(src, dest_root, skill_dir_as, python_cmd, name=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("skills", nargs="+", type=Path)
-    ap.add_argument("--dest", required=True, type=Path, help="carpeta de skills de Kiro (p. ej. .kiro/skills)")
-    ap.add_argument("--skill-dir-as", default=".kiro/skills", help="ruta con la que los skills se citan a si mismos")
+    ap.add_argument("--dest", required=True, type=Path, help="Kiro skills folder (e.g. .kiro/skills)")
+    ap.add_argument("--skill-dir-as", default=".kiro/skills", help="path skills use to refer to themselves")
     ap.add_argument("--python", default="python")
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args()
 
-    print("MODO:", "APLICAR" if a.apply else "SIMULACION")
+    print("MODE:", "APPLY" if a.apply else "DRY RUN")
     bad = 0
     for src in a.skills:
         try:
@@ -100,15 +100,15 @@ def main():
             bad += 1
             continue
         out = a.dest / name
-        print(f"[{'existe' if out.exists() else 'nuevo':7}] {name} -> {out}")
+        print(f"[{'exists' if out.exists() else 'new':7}] {name} -> {out}")
         for c in changes:
-            print(f"          cambio: {c}")
+            print(f"          change: {c}")
         for w in warnings:
-            print(f"          AVISO: {w}")
+            print(f"          WARNING: {w}")
         if not a.apply:
             continue
         if out.exists():
-            print("          ya existe: se omite (borra o renombra la carpeta para reconvertir)")
+            print("          already exists: skipped (delete or rename the folder to reconvert)")
             continue
         shutil.copytree(src, out, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         (out / "SKILL.md").write_text(new_text, encoding="utf-8", newline="\n")
