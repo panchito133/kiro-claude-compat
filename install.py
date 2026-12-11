@@ -14,7 +14,6 @@ Si un destino ya existe y es distinto, se guarda copia en ~/.kiro/kcc/backup/<fe
 """
 import argparse
 import datetime
-import filecmp
 import json
 import shutil
 import sys
@@ -53,7 +52,7 @@ def skill_files():
         rel = p.relative_to(SKILL_SRC)
         if not p.is_file() or "__pycache__" in rel.parts or p.suffix == ".pyc":
             continue
-        data = p.read_bytes()
+        data = p.read_bytes().replace(b"\r\n", b"\n")  # git en Windows puede poner CRLF
         if rel.as_posix() == "SKILL.md":
             data = data.replace(b"{{SKILL_DIR}}", SKILL_DST.as_posix().encode("utf-8"))
         out.append((rel, data))
@@ -65,7 +64,7 @@ def install_skill(apply):
     states = []
     for rel, data in files:
         dst = SKILL_DST / rel
-        states.append("nuevo" if not dst.exists() else ("igual" if dst.read_bytes() == data else "difiere"))
+        states.append("nuevo" if not dst.exists() else ("igual" if dst.read_bytes().replace(b"\r\n", b"\n") == data else "difiere"))
     for (rel, _), st in zip(files, states):
         print(f"[{st:7}] skills/skill-manager/{rel.as_posix()} -> {SKILL_DST / rel}")
     if not apply or all(s == "igual" for s in states):
@@ -137,7 +136,8 @@ def uninstall_hook(workspace, apply):
 def status(src, dst):
     if not dst.exists():
         return "nuevo"
-    return "igual" if filecmp.cmp(src, dst, shallow=False) else "difiere"
+    same = src.read_bytes().replace(b"\r\n", b"\n") == dst.read_bytes().replace(b"\r\n", b"\n")
+    return "igual" if same else "difiere"  # ignora CRLF/LF: git en Windows cambia los saltos de linea
 
 
 def install(items, apply):
