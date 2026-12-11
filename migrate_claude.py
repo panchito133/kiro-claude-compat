@@ -253,7 +253,8 @@ def migrate_instructions(proj, apply, rep):
                 rep.created.append("AGENTS.md")
             if "@" in text and re.search(r"^@\S+", text, re.M):
                 rep.todo("CLAUDE.md usa imports '@archivo': Kiro no los expande en AGENTS.md; pega o enlaza ese contenido")
-            rep.todo("si CLAUDE.md menciona '.claude/skills', cambia la ruta a '.kiro/skills' en AGENTS.md")
+            if ".claude/" in text.replace("\\", "/"):
+                rep.todo("CLAUDE.md menciona rutas '.claude/...': cambialas a '.kiro/...' en AGENTS.md si Kiro debe usarlas")
     elif not agents.exists():
         rep.todo("no hay CLAUDE.md ni AGENTS.md: usa templates/AGENTS.md")
     nested = [p for p in proj.rglob("CLAUDE.md")

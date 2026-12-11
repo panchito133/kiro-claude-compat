@@ -82,6 +82,11 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(skill.read_text(encoding="utf-8"), "MODIFICADO")
         self.assertIn("revisa cual conservar", r.stdout)
 
+    def test_path_hint_only_when_claude_md_mentions_claude_dir(self):
+        self.assertNotIn("menciona rutas", run(self.root).stdout)
+        (self.root / "CLAUDE.md").write_text("usa los skills de .claude/skills\n", encoding="utf-8")
+        self.assertIn("menciona rutas", run(self.root).stdout)
+
     def test_existing_agents_md_is_kept(self):
         (self.root / "AGENTS.md").write_text("MIO", encoding="utf-8")
         run(self.root, "--apply")
