@@ -122,6 +122,10 @@ python eval/make_workspace.py "C:/ruta/vacia" --como-proyecto "e:\Mi Proyecto"
 
 Sigue [eval/TAREAS.md](eval/TAREAS.md) (10 tareas, texto exacto) y puntúa con `python eval/check.py "C:/ruta/vacia"`.
 
+## Apoyo
+
+Si te ayudó y quieres darme las gracias, puedes suscribirte a mi canal de YouTube: [Panchorus](https://www.youtube.com/@Panchorus). Es totalmente opcional.
+
 ## Licencia
 
 [MIT](LICENSE)

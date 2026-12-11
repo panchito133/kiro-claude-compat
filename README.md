@@ -113,6 +113,10 @@ Direct command: `python "~/.kiro/skills/skill-manager/scripts/kskill.py" <search
 - Without `GITHUB_TOKEN`, GitHub search may return a 403; the curated repositories still work.
 - Hooks use Kiro 1.6.x's V2 format (`.kiro/hooks/*.json`); the old `.kiro.hook` format is no longer read.
 
+## Support
+
+If this saved you time and you want to say thanks, you can subscribe to my YouTube channel: [Panchorus](https://www.youtube.com/@Panchorus). Entirely optional.
+
 ## License
 
 [MIT](LICENSE)
