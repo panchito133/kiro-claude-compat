@@ -106,6 +106,11 @@ Direct command: `python "~/.kiro/skills/skill-manager/scripts/kskill.py" <search
 - Without `GITHUB_TOKEN`, GitHub search may return a 403; the curated repositories still work.
 - Hooks use Kiro 1.6.x's V2 format (`.kiro/hooks/*.json`); the old `.kiro.hook` format is no longer read.
 
+## Related
+
+[claude-project-migration](https://github.com/panchito133/claude-project-migration) is a companion skill that moves a
+Claude Code project (code, git history, SQLite, memory) to another PC without overwriting anything.
+
 ## Support
 
 If this saved you time and you want to say thanks, you can subscribe to my YouTube channel: [Panchorus](https://www.youtube.com/@Panchorus). Entirely optional.

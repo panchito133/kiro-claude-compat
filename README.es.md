@@ -115,6 +115,11 @@ python eval/make_workspace.py "C:/ruta/vacia" --como-proyecto "e:\Mi Proyecto"
 
 Sigue [eval/TAREAS.md](eval/TAREAS.md) (10 tareas, texto exacto) y puntúa con `python eval/check.py "C:/ruta/vacia"`.
 
+## Relacionado
+
+[claude-project-migration](https://github.com/panchito133/claude-project-migration) es un skill complementario que lleva
+un proyecto de Claude Code (código, historial git, SQLite, memoria) a otro PC sin pisar nada.
+
 ## Apoyo
 
 Si te ayudó y quieres darme las gracias, puedes suscribirte a mi canal de YouTube: [Panchorus](https://www.youtube.com/@Panchorus). Es totalmente opcional.
