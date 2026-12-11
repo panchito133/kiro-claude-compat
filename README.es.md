@@ -54,13 +54,6 @@ Si un destino ya existe y es distinto, guarda copia en `~/.kiro/kcc/backup/<fech
 `~/.kiro/settings/permissions.yaml` (haz copia antes). Bloquea borrados recursivos y `git push --force`, y pide
 confirmación para `pip install`, `git push` y para instalar/quitar skills. El instalador no toca este archivo.
 
-## Skill extra: project-migration
-
-`skills/project-migration/` empaqueta un proyecto (código, historial git, datos SQLite y notas de memoria de
-Claude) en un zip verificado y lo instala en otro PC, fusionando en vez de sobrescribir. `install.py` no lo
-instala; para usarlo copia la carpeta a `<proyecto>/.kiro/skills/` (o `.claude/skills/`) y pide *"empaqueta
-este proyecto para otro PC"*.
-
 ## Migrar un proyecto de Claude Code
 
 ```

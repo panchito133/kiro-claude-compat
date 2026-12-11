@@ -57,13 +57,6 @@ If a destination already exists and differs, a copy goes to `~/.kiro/kcc/backup/
 and asks for confirmation on `pip install`, `git push` and skill install/remove. The installer never touches
 that file.
 
-## Bonus skill: project-migration
-
-`skills/project-migration/` packages a project (code, git history, SQLite data, Claude memory notes) into a
-verified zip and installs it on another PC, merging instead of overwriting. It is not installed by
-`install.py`; to use it, copy the folder to `<project>/.kiro/skills/` (or `.claude/skills/`) and ask
-*"package this project for another PC"*. Its instructions are in Spanish.
-
 ## Migrating an existing Claude Code project
 
 ```
