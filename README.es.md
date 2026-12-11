@@ -13,8 +13,8 @@ evaluación: 50/50 frente a 50/50 de Claude Code en 10 tareas ([eval/RESULTADOS.
 Requisitos: [Kiro](https://kiro.dev), Python 3.10+ y git. Nada más que instalar.
 
 ```
-git clone https://github.com/panchito133/kiro-claude-compat
-cd kiro-claude-compat
+git clone https://github.com/panchito133/kiro-claude-compatibility
+cd kiro-claude-compatibility
 python install.py                     # 1. simulación: muestra qué instalaría
 python install.py --apply             # 2. instala reglas, agentes y 2 skills en ~/.kiro (una vez por PC)
 ```

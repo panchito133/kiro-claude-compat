@@ -13,8 +13,8 @@ Tested with **Kiro 1.6.42** on Windows 11 and Python 3.10+ (standard library onl
 Requirements: [Kiro](https://kiro.dev), Python 3.10+ and git. Nothing else to install.
 
 ```
-git clone https://github.com/panchito133/kiro-claude-compat
-cd kiro-claude-compat
+git clone https://github.com/panchito133/kiro-claude-compatibility
+cd kiro-claude-compatibility
 python install.py                     # 1. dry run: shows what it would install
 python install.py --apply             # 2. installs rules, agents and 2 skills into ~/.kiro (once per PC)
 ```
